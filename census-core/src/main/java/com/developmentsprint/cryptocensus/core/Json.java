@@ -50,8 +50,7 @@ final class Json {
       sb.append(value);
     } else if (value instanceof Number || value instanceof Boolean) {
       sb.append(value);
-    } else if (value instanceof Map) {
-      Map<?, ?> map = (Map<?, ?>) value;
+    } else if (value instanceof Map<?, ?> map) {
       if (map.isEmpty()) {
         sb.append("{}");
         return;
@@ -67,8 +66,7 @@ final class Json {
       }
       pad(sb, indent);
       sb.append('}');
-    } else if (value instanceof List) {
-      List<?> list = (List<?>) value;
+    } else if (value instanceof List<?> list) {
       if (list.isEmpty()) {
         sb.append("[]");
         return;
