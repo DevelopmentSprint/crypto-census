@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
 
-from live_delivery import compare_export, inspect_receipt, main, sha256
+from live_delivery import compare_export, inspect_receipt, main, reactor_version, sha256
 
 
 class LiveEvidenceTest(unittest.TestCase):
@@ -103,6 +103,41 @@ class LiveEvidenceTest(unittest.TestCase):
                 self.assertEqual(evidence['planSha256'], embedded_digest)
                 self.assertEqual(evidence['nativeSemantics'], 'UNVERIFIED')
                 self.assertEqual(evidence['result'], 'FAILED_OR_UNCONFIRMED' if fail_preflight else 'DELIVERY_CONTRACT_PASSED')
+
+    def test_reactor_version_reads_release_and_snapshot_poms(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for version in ('1.2.3', '1.2.4-SNAPSHOT'):
+                (root / 'pom.xml').write_text('<project xmlns="http://maven.apache.org/POM/4.0.0">'
+                                              f'<version>{version}</version></project>')
+                self.assertEqual(reactor_version(root), version)
+            (root / 'pom.xml').write_text('<project xmlns="http://maven.apache.org/POM/4.0.0"/>')
+            with self.assertRaises(ValueError):
+                reactor_version(root)
+
+    def test_maven_entry_point_defaults_to_checkout_reactor_version(self):
+        # A hardcoded release version would break after develop advances to the next SNAPSHOT.
+        checkout = Path(__file__).resolve().parents[2]
+        version = reactor_version(checkout)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            artifact = root / "cbom.json"
+            artifact.write_text('{}')
+            profile = root / "profile.json"
+            profile.write_text(json.dumps({'adapter': 'artifactory', 'preparation': {'mode': 'IDENTITY'},
+                'inputs': [{'path': 'cbom.json', 'sha256': sha256(artifact)}],
+                'outputs': {'plan': 'plan.json', 'receipt': 'receipt.json'}}))
+            commands = []
+            def command_runner(command, **kwargs):
+                commands.append(command)
+                return SimpleNamespace(returncode=4)
+            argv = ['live_delivery.py', '--profile', str(profile), '--entry-point', 'maven',
+                    '--product-version', 'unit-test', '--output', str(root / 'output')]
+            with patch('sys.argv', argv), patch('live_delivery.subprocess.run', command_runner), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                main()
+            self.assertIn(f'com.developmentsprint:census-maven-plugin:{version}:delivery', commands[0])
+            evidence = json.loads((root / 'output/evidence.json').read_text())
+            self.assertEqual(evidence['binary']['pluginCoordinates'], f'com.developmentsprint:census-maven-plugin:{version}')
 
     def test_nested_component_and_identity_field_loss_cannot_match_complete_components(self):
         original = {'components': [{'bom-ref': 'parent', 'type': 'application', 'components': [
