@@ -180,6 +180,51 @@ class AuthenticatedProxyTest {
   }
 
   @Test
+  void uppercaseHttpsSchemeAcceptedByRequestValidationUsesTheProxy(@TempDir Path evidence)
+      throws Exception {
+    String upper = endpoint.replace("https://", "HTTPS://");
+    try (TunnelProxy proxy = new TunnelProxy(server.getAddress().getPort(), BASIC)) {
+      var response =
+          AuthenticatedProxyTransport.send(
+              options(proxy.port(), tls.caBundle()),
+              request(upper),
+              new byte[] {1},
+              64,
+              Duration.ofSeconds(5));
+      assertThat(response.failureCode()).isNull();
+      assertThat(response.statusCode()).isEqualTo(401);
+      assertThat(proxy.connectRequest()).contains(BASIC);
+    }
+    // Writes the valid CBOM fixture used by the legacy engine.
+    com.developmentsprint.cryptocensus.delivery.testing.ProfileFixture.configuration(
+        evidence, endpoint, tls.caBundle());
+    Path artifact = evidence.resolve("cbom.json");
+    String digest =
+        com.developmentsprint.cryptocensus.delivery.testing.ProfileFixture.hash(
+            java.nio.file.Files.readAllBytes(artifact));
+    try (TunnelProxy proxy = new TunnelProxy(server.getAddress().getPort(), BASIC)) {
+      var receipt =
+          new DeliveryEngine()
+              .deliver(
+                  new DeliveryRequest(
+                      artifact,
+                      evidence.resolve("legacy-receipt.json"),
+                      digest,
+                      "test",
+                      URI.create(upper),
+                      "app",
+                      "module",
+                      "1.0",
+                      "run",
+                      DeliveryCredentials.bearer("origin-test-token"),
+                      options(proxy.port(), tls.caBundle())));
+      assertThat(receipt.outcome()).isEqualTo(DeliveryReceipt.Outcome.REJECTED);
+      assertThat(receipt.reasonCode()).isEqualTo("HTTP_REJECTED");
+    }
+    assertThat(requests.get()).isEqualTo(2);
+  }
+
+  @Test
   void untrustedCaAndWrongHostnameStillFailBeforeOriginRequest() throws Exception {
     try (TunnelProxy proxy = new TunnelProxy(server.getAddress().getPort(), BASIC)) {
       assertThat(

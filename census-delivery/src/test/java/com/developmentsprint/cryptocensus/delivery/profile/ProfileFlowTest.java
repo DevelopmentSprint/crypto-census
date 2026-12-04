@@ -515,6 +515,22 @@ class ProfileFlowTest {
   }
 
   @Test
+  void invalidLocalRequestIsDefiniteAndNeverRetried() throws Exception {
+    config.put("options", Map.of("receiverSupportsIdempotency", true, "maxAttempts", 3));
+    profile = ProfileFixture.write(directory, config);
+    // A protocol delay above the transport limit is a local adapter defect, not a network outage.
+    var planner = new ProfilePlanner(new ProfileReader(List.of(new LoopAdapter(true, 5000))));
+    var result = new ProfileExecutor(planner).execute(planner.plan(profile), reference -> "secret");
+    assertThat(result.successful()).isFalse();
+    assertThat(result.observation().reasonCode()).isEqualTo("INVALID_PROTOCOL_REQUEST");
+    assertThat(result.observation().upload()).isEqualTo(AdapterResult.Upload.NOT_ATTEMPTED);
+    assertThat(result.exchanges()).isEqualTo(1);
+    assertThat(requests.get()).isZero();
+    assertThat(Files.readString(directory.resolve("receipt.json")))
+        .doesNotContain("RETRY_OUTCOME_UNKNOWN", "RETRY_PENDING", "TRANSPORT_FAILURE");
+  }
+
+  @Test
   void changedCaInvalidatesPlanAndExactExecutionTrust() throws Exception {
     Path ca = directory.resolve("roots.pem");
     Files.copy(tls.caBundle(), ca);
@@ -572,9 +588,15 @@ class ProfileFlowTest {
 
   private static final class LoopAdapter implements DestinationAdapter {
     private final boolean mutation;
+    private final long delayMillis;
 
     LoopAdapter(boolean mutation) {
+      this(mutation, 0);
+    }
+
+    LoopAdapter(boolean mutation, long delayMillis) {
       this.mutation = mutation;
+      this.delayMillis = delayMillis;
     }
 
     @Override
@@ -597,15 +619,17 @@ class ProfileFlowTest {
 
     @Override
     public AdapterSession open(AdapterContext context, byte[] bytes) {
-      return new LoopSession(mutation);
+      return new LoopSession(mutation, delayMillis);
     }
   }
 
   private static final class LoopSession implements AdapterSession {
     private final boolean mutation;
+    private final long delayMillis;
 
-    LoopSession(boolean mutation) {
+    LoopSession(boolean mutation, long delayMillis) {
       this.mutation = mutation;
+      this.delayMillis = delayMillis;
     }
 
     @Override
@@ -620,7 +644,8 @@ class ProfileFlowTest {
 
     private ProtocolStep step(boolean accepted) {
       return new ProtocolStep(
-          new AdapterRequest(mutation ? "POST" : "GET", "", null, new byte[0], mutation, 0),
+          new AdapterRequest(
+              mutation ? "POST" : "GET", "", null, new byte[0], mutation, delayMillis),
           new AdapterResult(
               accepted && mutation
                   ? AdapterResult.Upload.ACCEPTED

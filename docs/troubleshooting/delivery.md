@@ -49,7 +49,10 @@ Provide the approved CA bundle and explicit proxy settings if your network requi
 | `ORIGINAL_RETENTION_UNVERIFIED` | Independent original readback did not establish the expected bytes. | Confirm the evidence-store object, permissions, exact hash, and direct HTTPS retrieval. |
 | `DESTINATION_READBACK_UNVERIFIED` | Required destination download did not establish exact publication bytes after mutation. | Keep the accepted-upload observation, investigate the stored object, and compare hashes. |
 | `UNSAFE_AUTOMATIC_RETRY` | The JDK client is configured to retry all HTTP methods automatically. | Remove `jdk.httpclient.enableAllMethodRetry=true` from the delivery JVM configuration. |
-| `UNSAFE_TRANSPORT_LOGGING` | Active transport wire/header logging could expose credentials or payloads. | Disable unsafe HTTP wire/header logging before creating the client; use sanitized Census receipts. |
+| `UNSAFE_TRANSPORT_LOGGING` | Active transport wire/header logging, JSSE debugging (`javax.net.debug`), or sensitive JDK HTTP client log categories could expose credentials or payloads. | Remove `javax.net.debug` and unsafe HTTP wire/header/request/frame logging before starting the delivery JVM; use sanitized Census receipts. |
+| `INVALID_PROTOCOL_REQUEST` | A request built for the destination failed local validation, so nothing was sent and the upload is `NOT_ATTEMPTED`. | Not retryable and not an outage. Check the profile configuration; if it is valid, report it as an adapter defect. |
+| `INVALID_AUTHENTICATION_SECRET` | The resolved credential failed local format validation, so nothing was sent. | Fix the referenced secret value in the job's secret store; do not retry with the same value. |
+| `TLS_FAILURE` | TLS failed: an untrusted certificate, hostname mismatch, unverified peer, or TLS protocol error. | Not retried. Fix the CA bundle, endpoint hostname, or TLS configuration; no insecure switch exists. |
 
 These reasons describe the shared transport and evidence checks. Vendor-specific reasons add mapping, collision, import, or version information. Use the [delivery operations reference](../DELIVERY-OPERATIONS.md) and the destination's failure section rather than interpreting every reason as a retryable outage.
 

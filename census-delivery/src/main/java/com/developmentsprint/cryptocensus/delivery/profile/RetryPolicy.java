@@ -20,13 +20,36 @@ final class RetryPolicy {
         : Set.of("TIMEOUT", "TRANSPORT_FAILURE").contains(response.failureCode());
   }
 
-  /** Returns -1 for invalid or excessive advice, so it can never accelerate a server's delay. */
-  @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(
-      value = "PREDICTABLE_RANDOM",
-      justification =
-          "Scheduling jitter is not a security token and carries no confidentiality guarantee")
-  static long delayMillis(String retryAfter, int attempts, Instant now) {
-    long backoff = ThreadLocalRandom.current().nextLong(250L * attempts, 500L * attempts + 1);
+  /** First backoff ceiling; each later attempt doubles it up to {@link #CAP_MILLIS}. */
+  static final long BASE_MILLIS = 500;
+
+  /** Upper bound of any single computed backoff, before Retry-After advice is applied. */
+  static final long CAP_MILLIS = 8_000;
+
+  /** Source of jitter; returns a value in the inclusive range, replaceable for tests. */
+  @FunctionalInterface
+  interface Jitter {
+    long between(long lowInclusive, long highInclusive);
+  }
+
+  /** Uses process randomness for jitter. */
+  static long delayMillis(String retryAfter, int attempts, Instant now, long remainingMillis) {
+    return delayMillis(retryAfter, attempts, now, remainingMillis, RetryPolicy::random);
+  }
+
+  /**
+   * Capped exponential backoff with equal jitter, never longer than half the remaining budget so
+   * the retried attempt still has time to run. Retry-After advice is honored without shortening;
+   * returns -1 for invalid or excessive advice, or when no wait fits in the remaining budget.
+   */
+  static long delayMillis(
+      String retryAfter, int attempts, Instant now, long remainingMillis, Jitter jitter) {
+    if (attempts < 1 || remainingMillis <= 0) {
+      return -1;
+    }
+    long ceiling = Math.min(CAP_MILLIS, BASE_MILLIS << Math.min(attempts - 1, 20));
+    long jittered = Math.max(ceiling / 2, Math.min(ceiling, jitter.between(ceiling / 2, ceiling)));
+    long backoff = Math.min(jittered, remainingMillis / 2);
     if (retryAfter == null) {
       return backoff;
     }
@@ -44,9 +67,17 @@ final class RetryPolicy {
                             .toInstant())
                     .toMillis());
       }
-      return delay > 60_000 ? -1 : Math.max(delay, backoff);
+      return delay > 60_000 || delay >= remainingMillis ? -1 : Math.max(delay, backoff);
     } catch (DateTimeParseException | ArithmeticException error) {
       return -1;
     }
+  }
+
+  @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(
+      value = "PREDICTABLE_RANDOM",
+      justification =
+          "Scheduling jitter is not a security token and carries no confidentiality guarantee")
+  private static long random(long lowInclusive, long highInclusive) {
+    return ThreadLocalRandom.current().nextLong(lowInclusive, highInclusive + 1);
   }
 }

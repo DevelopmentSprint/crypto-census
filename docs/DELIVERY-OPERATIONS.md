@@ -42,8 +42,13 @@ header changes the key; credentials deliberately do not participate, so changing
 tenant also requires a different destination ID.
 
 At most three attempts are permitted for HTTP 408, 429, 500, 502, 503 and 504 or an ambiguous timeout
-or connection failure. Authentication failures, conflicts, redirects, TLS failures, oversized
-responses and interruption never trigger retries. Jittered backoff and `Retry-After` seconds or an
+or connection failure. Authentication failures, conflicts, redirects, TLS failures (including
+handshake, unverified-peer and TLS protocol errors), oversized responses and interruption never
+trigger retries. Local validation failures (`INVALID_PROTOCOL_REQUEST`,
+`INVALID_AUTHENTICATION_SECRET`) and other checks that stop before sending are never retried and
+leave the upload `NOT_ATTEMPTED`, because nothing reached the receiver. Backoff is capped
+exponential with jitter: a random wait between half and all of 0.5, 1, 2, 4 then at most 8
+seconds, and never more than half of the remaining budget. Backoff and `Retry-After` seconds or an
 HTTP date consume the same 60-second monotonic operation budget. Invalid or excessive server advice,
 or advice that cannot fit in the remaining budget, stops delivery; Census never shortens the
 receiver's requested delay. Request/body consumption is limited to 30 seconds per attempt and
@@ -103,8 +108,11 @@ compression and origin challenge authentication are disabled. Headers, bodies, a
 CONNECT and TLS remain bounded, and timeout cancels the request and closes the client immediately.
 
 Census refuses delivery with `UNSAFE_TRANSPORT_LOGGING` if Apache wire/header/auth-challenge DEBUG logging is
-active (including Maven `-X` when it enables those loggers), or JDK HTTP header/content logging is
-configured for its JDK transport. Configure those logger categories to INFO or higher before
+active (including Maven `-X` when it enables those loggers), if the `javax.net.debug` system
+property has any non-blank value (JSSE tracing can dump decrypted TLS records, including
+authorization headers and CBOM bodies), or if `jdk.httpclient.HttpClient.log` includes `all`,
+`headers`, `content`, `requests`, `trace`, `frames` or any `frames:` subcategory for its JDK
+transport. Configure those logger categories to INFO or higher and remove `javax.net.debug` before
 starting delivery; do not enable sensitive transport tracing during the operation. Process logging
 configuration is trusted state. This check changes no global logger settings.
 
