@@ -179,7 +179,7 @@
     "properties": [
       {
         "name": "cryptocensus:policy",
-        "value": "cryptocensus-default/6"
+        "value": "cryptocensus-default/7"
       },
       {
         "name": "cryptocensus:drainTimedOut",

@@ -2,6 +2,7 @@ package com.developmentsprint.cryptocensus.agent;
 
 import com.developmentsprint.cryptocensus.core.CryptoAsset;
 import com.developmentsprint.cryptocensus.core.Inventory;
+import com.developmentsprint.cryptocensus.core.Names;
 import com.developmentsprint.cryptocensus.core.Occurrence;
 import com.developmentsprint.cryptocensus.core.Operation;
 import com.developmentsprint.cryptocensus.core.Primitive;
@@ -447,10 +448,11 @@ public final class Recorder {
 
   /**
    * Names the hash of an RSASSA-PSS signature, which lives in its parameters rather than its name:
-   * {@code RSASSA-PSS} with SHA-256 becomes {@code SHA-256withRSASSA-PSS} (canonicalized to {@code
-   * SHA256withRSASSA-PSS}), so the policy can judge the hash as it does for {@code SHA1withRSA}.
-   * Read after init, when the provider is fixed. Parameters set only after init are not seen; the
-   * bare name then leaves the hash unknown, which the policy reports as such.
+   * {@code RSASSA-PSS} (or its alias {@code RSA-PSS} / {@code RSAPSS}) with SHA-256 becomes {@code
+   * SHA-256withRSASSA-PSS} (canonicalized to {@code SHA256withRSASSA-PSS}), so the policy can judge
+   * the hash as it does for {@code SHA1withRSA}. Read after init, when the provider is fixed.
+   * Parameters set only after init are not seen; the bare name then leaves the hash unknown, which
+   * the policy reports as such.
    */
   // Any failure reading the parameters leaves the name as it was: recording must never throw.
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
@@ -464,7 +466,9 @@ public final class Recorder {
         return algorithm;
       }
       String digest = parameters.getParameterSpec(PSSParameterSpec.class).getDigestAlgorithm();
-      return digest == null || digest.isBlank() ? algorithm : digest + "with" + algorithm;
+      // one canonical key name whatever alias was requested: SHA256withRSA-PSS would fall off the
+      // policy's allow-list
+      return digest == null || digest.isBlank() ? algorithm : digest + "with" + Names.RSASSA_PSS;
     } catch (GeneralSecurityException | RuntimeException e) {
       return algorithm;
     }

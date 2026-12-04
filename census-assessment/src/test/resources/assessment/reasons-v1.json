@@ -53,7 +53,7 @@
       "reason": "RSA-1024 key transport is disallowed for encryption and decryption (SP 800-131A section 6)",
       "risk": "BROKEN",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -86,7 +86,7 @@
       "reason": "Observed peer TLS authentication signature; VULNERABLE",
       "risk": "QUANTUM_VULNERABLE",
       "role": "AUTHENTICITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -119,7 +119,7 @@
       "reason": "Observed peer TLS authentication signature; VULNERABLE",
       "risk": "QUANTUM_VULNERABLE",
       "role": "AUTHENTICITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -152,7 +152,7 @@
       "reason": "Negotiated TLS confidentiality dependency; VULNERABLE",
       "risk": "QUANTUM_VULNERABLE",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -207,7 +207,7 @@
       "reason": "RSA key transport is broken by Shor's algorithm; migrate to ML-KEM",
       "risk": "QUANTUM_VULNERABLE",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -269,7 +269,7 @@
       "reason": "RSA key transport is broken by Shor's algorithm; migrate to ML-KEM",
       "risk": "QUANTUM_VULNERABLE",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -331,7 +331,7 @@
       "reason": "RSA key transport is broken by Shor's algorithm; migrate to ML-KEM",
       "risk": "QUANTUM_VULNERABLE",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -393,7 +393,7 @@
       "reason": "RSA key transport is broken by Shor's algorithm; migrate to ML-KEM",
       "risk": "QUANTUM_VULNERABLE",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -455,7 +455,7 @@
       "reason": "RSA key transport is broken by Shor's algorithm; migrate to ML-KEM",
       "risk": "QUANTUM_VULNERABLE",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -517,7 +517,7 @@
       "reason": "RSA key transport is broken by Shor's algorithm; migrate to ML-KEM",
       "risk": "QUANTUM_VULNERABLE",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -579,7 +579,7 @@
       "reason": "RSA key transport is broken by Shor's algorithm; migrate to ML-KEM",
       "risk": "QUANTUM_VULNERABLE",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -634,7 +634,7 @@
       "reason": "RSA key transport is broken by Shor's algorithm; migrate to ML-KEM",
       "risk": "QUANTUM_VULNERABLE",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -677,7 +677,7 @@
       "reason": "AES-GCM with a 256-bit key (CNSA 2.0)",
       "risk": "QUANTUM_SAFE",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -721,7 +721,7 @@
       "reason": "RSA key transport is broken by Shor's algorithm; migrate to ML-KEM",
       "risk": "QUANTUM_VULNERABLE",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -765,7 +765,7 @@
       "reason": "RSA key transport is broken by Shor's algorithm; migrate to ML-KEM",
       "risk": "QUANTUM_VULNERABLE",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -797,7 +797,7 @@
       "reason": "Observed local TLS authentication signature; NOT_ESTABLISHED",
       "risk": "UNKNOWN",
       "role": "AUTHENTICITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -829,7 +829,7 @@
       "reason": "Observed local TLS authentication signature; NOT_ESTABLISHED",
       "risk": "UNKNOWN",
       "role": "AUTHENTICITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -861,7 +861,7 @@
       "reason": "Negotiated TLS confidentiality dependency; NOT_ESTABLISHED",
       "risk": "UNKNOWN",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -893,7 +893,7 @@
       "reason": "Observed local TLS authentication signature; NOT_ESTABLISHED",
       "risk": "UNKNOWN",
       "role": "AUTHENTICITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -925,7 +925,7 @@
       "reason": "Observed peer TLS authentication signature; NOT_ESTABLISHED",
       "risk": "UNKNOWN",
       "role": "AUTHENTICITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -983,7 +983,7 @@
       "reason": "RSA key transport is broken by Shor's algorithm; migrate to ML-KEM",
       "risk": "QUANTUM_VULNERABLE",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -1038,7 +1038,7 @@
       "reason": "RSA key transport is broken by Shor's algorithm; migrate to ML-KEM",
       "risk": "QUANTUM_VULNERABLE",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   },
   {
@@ -1070,7 +1070,7 @@
       "reason": "Negotiated TLS confidentiality dependency; RESISTANT",
       "risk": "QUANTUM_SAFE",
       "role": "CONFIDENTIALITY",
-      "version": "cryptocensus-default/6/facts-1"
+      "version": "cryptocensus-default/7/facts-1"
     }
   }
 ]

@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import com.developmentsprint.cryptocensus.core.CryptoAsset;
 import com.developmentsprint.cryptocensus.core.Inventory;
 import com.developmentsprint.cryptocensus.core.Operation;
+import com.developmentsprint.cryptocensus.core.Policy;
 import com.developmentsprint.cryptocensus.core.Primitive;
+import com.developmentsprint.cryptocensus.core.Risk;
 import java.lang.reflect.Proxy;
 import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
@@ -123,6 +125,30 @@ class RecorderRecordingTest {
         .containsExactlyInAnyOrder("SHA1withRSASSA-PSS", "RSASSA-PSS");
     assertThat(Recorder.pssHash(Signature.getInstance("SHA256withRSA"), "SHA256withRSA"))
         .isEqualTo("SHA256withRSA");
+  }
+
+  @Test
+  void rsaPssAliasesAreRecordedUnderTheCanonicalName() throws Exception {
+    KeyPairGenerator rsa = KeyPairGenerator.getInstance("RSA");
+    rsa.initialize(1024);
+    PrivateKey key = rsa.generateKeyPair().getPrivate();
+    Signature pss = Signature.getInstance("RSASSA-PSS");
+    pss.setParameter(
+        new PSSParameterSpec(
+            "SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, PSSParameterSpec.TRAILER_FIELD_BC));
+    pss.initSign(key);
+
+    // the alias a caller (or a third-party provider) used must not leak into the name: before
+    // policy 7, SHA-256withRSA-PSS fell off the allow-list and RSA-1024 signing was "unknown"
+    assertThat(Recorder.pssHash(pss, "RSA-PSS")).isEqualTo("SHA-256withRSASSA-PSS");
+    assertThat(Recorder.pssHash(pss, "RSAPSS")).isEqualTo("SHA-256withRSASSA-PSS");
+    assertThat(Recorder.pssHash(pss, "rsassa-pss")).isEqualTo("SHA-256withRSASSA-PSS");
+
+    CryptoAsset asset =
+        CryptoAsset.of(
+            Primitive.SIGNATURE, Recorder.pssHash(pss, "RSA-PSS"), 1024, null, Operation.SIGN);
+    assertThat(asset.algorithm()).isEqualTo("SHA256withRSASSA-PSS");
+    assertThat(new Policy().assess(asset).risk()).isEqualTo(Risk.BROKEN);
   }
 
   @Test

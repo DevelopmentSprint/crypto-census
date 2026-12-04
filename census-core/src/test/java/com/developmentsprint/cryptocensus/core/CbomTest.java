@@ -91,6 +91,35 @@ class CbomTest {
         .contains("assetType=protocol", "version=1.3", "TLS_AES_128_GCM_SHA256");
   }
 
+  @Test
+  void dtlsSessionsAreNotLabelledTlsAndStaySchemaValid() throws Exception {
+    // CycloneDX 1.6 has no "dtls" protocol type: DTLS must be "other", never "tls"
+    Inventory inventory = new Inventory();
+    inventory.record(
+        CryptoAsset.tls("DTLSv1.2", "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"),
+        new Occurrence("com.acme.Udp", "handshake", 9, "jsse"));
+    inventory.record(
+        CryptoAsset.tls("TLSv1.2", "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"),
+        new Occurrence("com.acme.Tcp", "handshake", 4, "jsse"));
+    String json = Cbom.toJson(inventory, META);
+    assertThat(new JsonParser().validate(json.getBytes(StandardCharsets.UTF_8), Version.VERSION_16))
+        .isEmpty();
+
+    @SuppressWarnings("unchecked")
+    Map<String, Object> bom = (Map<String, Object>) Json.parse(json);
+    @SuppressWarnings("unchecked")
+    List<Map<String, Object>> components = (List<Map<String, Object>>) bom.get("components");
+    assertThat(component(components, "DTLSv1.2 TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"))
+        .extractingByKey("cryptoProperties")
+        .asString()
+        .contains("type=other", "version=DTLSv1.2")
+        .doesNotContain("type=tls");
+    assertThat(component(components, "TLSv1.2 TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"))
+        .extractingByKey("cryptoProperties")
+        .asString()
+        .contains("type=tls", "version=1.2");
+  }
+
   private static Map<String, Object> component(List<Map<String, Object>> components, String name) {
     return components.stream().filter(c -> c.get("name").equals(name)).findFirst().orElseThrow();
   }

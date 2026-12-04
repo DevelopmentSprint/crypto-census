@@ -339,6 +339,118 @@ class PolicyTest {
         .isEqualTo(Risk.UNKNOWN);
   }
 
+  // ---- regressions from the 0.1.0 release review (policy 7) -------------------------------
+
+  @ParameterizedTest(name = "{0} {1} bits {2} -> {3}")
+  @CsvSource({
+    "SHA256withRSA-PSS, 1024, SIGN,   BROKEN", // RSA-PSS alias must not hide a broken key
+    "SHA256withRSAPSS,  1024, SIGN,   BROKEN",
+    "SHA-256withRSA-PSS, 3072, SIGN,  QUANTUM_VULNERABLE",
+    "SHA256withRSAPSS,  3072, VERIFY, QUANTUM_VULNERABLE",
+    "SHA1withRSA-PSS,   2048, SIGN,   BROKEN",
+    "SHA1withRSAPSS,    2048, VERIFY, WEAK",
+    "RSA-PSS,           1024, SIGN,   BROKEN",
+    "RSAPSS,            3072, SIGN,   UNKNOWN", // bare: hash in the PSS parameters, not observed
+  })
+  void rsaPssAliasesClassifyAsRsassaPss(String algorithm, int bits, String op, Risk expected) {
+    assertThat(assess(Primitive.SIGNATURE, algorithm, bits, op).risk()).isEqualTo(expected);
+  }
+
+  @ParameterizedTest(name = "{0} {1} -> {2}")
+  @CsvSource({
+    "SIGNATURE,           SHA256withRSA-PSS, SHA256withRSASSA-PSS",
+    "SIGNATURE,           SHA256withRSAPSS,  SHA256withRSASSA-PSS",
+    "SIGNATURE,           sha512withrsa-pss, SHA512withRSASSA-PSS",
+    "SIGNATURE,           RSA-PSS,           RSASSA-PSS",
+    "KEY_PAIR_GENERATION, RSAPSS,            RSASSA-PSS",
+    "SIGNATURE,           SHAwithDSA,        SHA1withDSA",
+    "SIGNATURE,           SHAwithRSA,        SHA1withRSA",
+    "SIGNATURE,           SHA256withRSA,     SHA256withRSA",
+  })
+  void namesFoldSignatureAliasesIntoOneCanonicalName(
+      Primitive primitive, String algorithm, String canonical) {
+    assertThat(Names.canonical(primitive, algorithm)).isEqualTo(canonical);
+  }
+
+  @org.junit.jupiter.api.Test
+  void rsaPssKeyPairsUseTheRsaRules() {
+    assertThat(assess(Primitive.KEY_PAIR_GENERATION, "RSAPSS", 4096, null).risk())
+        .isEqualTo(Risk.QUANTUM_VULNERABLE);
+    assertThat(assess(Primitive.KEY_PAIR_GENERATION, "RSA-PSS", 1024, null).risk())
+        .isEqualTo(Risk.BROKEN);
+  }
+
+  @ParameterizedTest(name = "{0} {1} bits {2} -> {3}")
+  @CsvSource({
+    "SHAwithRSA, 2048, SIGN,   BROKEN", // SHA means SHA-1
+    "SHAwithRSA, 2048, VERIFY, WEAK",
+    "SHAwithDSA, 1024, VERIFY, WEAK",
+    "SHAwithECDSA, 256, SIGN,  BROKEN",
+    "MD4withRSA, 2048, SIGN,   BROKEN", // MD4 is collision-broken like MD2/MD5
+    "MD4withRSA, 2048, VERIFY, BROKEN",
+    "MD4withFOO, 2048, SIGN,   BROKEN",
+  })
+  void legacyHashSpellingsGetTheirHashVerdict(
+      String algorithm, int bits, String op, Risk expected) {
+    assertThat(assess(Primitive.SIGNATURE, algorithm, bits, op).risk()).isEqualTo(expected);
+  }
+
+  @ParameterizedTest(name = "RSA/ECB/{0} -> same verdict as RSA/ECB/{1}")
+  @CsvSource({
+    "OAEPWithSHA1AndMGF1Padding,        OAEPWithSHA-1AndMGF1Padding", // Bouncy Castle spellings
+    "OAEPWithSHA224AndMGF1Padding,      OAEPWithSHA-224AndMGF1Padding",
+    "OAEPWithSHA256AndMGF1Padding,      OAEPWithSHA-256AndMGF1Padding",
+    "OAEPWithSHA384AndMGF1Padding,      OAEPWithSHA-384AndMGF1Padding",
+    "OAEPWithSHA512AndMGF1Padding,      OAEPWithSHA-512AndMGF1Padding",
+  })
+  void dashlessOaepPaddingsMatchTheirDashedForms(String dashless, String dashed) {
+    for (int bits : new int[] {1024, 3072}) {
+      Risk expected = assess(Primitive.CIPHER, "RSA/ECB/" + dashed, bits, "ENCRYPT").risk();
+      assertThat(assess(Primitive.CIPHER, "RSA/ECB/" + dashless, bits, "ENCRYPT").risk())
+          .as("%s at %d bits", dashless, bits)
+          .isEqualTo(expected);
+    }
+    assertThat(assess(Primitive.CIPHER, "RSA/ECB/" + dashless, 3072, "ENCRYPT").risk())
+        .isEqualTo(Risk.QUANTUM_VULNERABLE);
+  }
+
+  @ParameterizedTest(name = "{0} must not be approved")
+  @CsvSource({
+    "AES_-128/GCM/NoPadding",
+    "AES_0/GCM/NoPadding",
+    "AES_+128/GCM/NoPadding",
+    "AES_\u0661\u0662\u0668/GCM/NoPadding", // Arabic-Indic digits: Integer.parseInt accepts them
+    "AES_99999999999/GCM/NoPadding",
+  })
+  void malformedKeySizeSuffixesStayUnknown(String transformation) {
+    CryptoAsset asset = CryptoAsset.cipher(transformation, 0, "SunJCE", Operation.ENCRYPT);
+    assertThat(asset.keySize()).isZero();
+    assertThat(asset.algorithm()).startsWith("AES_");
+    assertThat(policy.assess(asset).risk()).isEqualTo(Risk.UNKNOWN);
+  }
+
+  @ParameterizedTest(name = "AES_256 with caller key size {0} -> 256")
+  @CsvSource({"0", "-1"})
+  void namedKeySizeFillsAnUnobservedSize(int keySize) {
+    CryptoAsset asset = CryptoAsset.cipher("AES_256/GCM/NoPadding", keySize, "SunJCE");
+    assertThat(asset.algorithm()).isEqualTo("AES");
+    assertThat(asset.keySize()).isEqualTo(256);
+    assertThat(policy.assess(asset).risk()).isEqualTo(Risk.QUANTUM_SAFE);
+  }
+
+  @ParameterizedTest(name = "MAC {0} {1} bits -> {2}")
+  @CsvSource({
+    "HMACBOGUS,  64,  UNKNOWN", // allow-list before key size: unrecognized stays unknown
+    "HmacBogus,  8,   UNKNOWN",
+    "KMACBOGUS,  64,  UNKNOWN",
+    "HmacMD5,    64,  BROKEN", // recognized MACs still get the 112-bit floor
+    "HmacSHA3-256, 64, BROKEN",
+    "KMAC256,    64,  BROKEN",
+  })
+  void macAllowListIsCheckedBeforeKeySize(String algorithm, int bits, Risk expected) {
+    assertThat(assess(Primitive.MAC, algorithm, bits, null).risk()).isEqualTo(expected);
+  }
+
   @ParameterizedTest
   @CsvSource({"RSA", "EC", "X25519"})
   void quantumVulnerableAssetsHaveNistLevelZero(String algorithm) {

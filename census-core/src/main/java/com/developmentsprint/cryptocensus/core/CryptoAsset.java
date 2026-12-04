@@ -36,6 +36,9 @@ public record CryptoAsset(
 
   private static final Pattern TRAILING_PARAMETER = Pattern.compile(".*[-_/](\\d{2,})$");
 
+  /** {@code <name>_<size>}: a name without underscores, then ASCII digits only. */
+  private static final Pattern SIZE_SUFFIX = Pattern.compile("([^_]+)_([0-9]+)");
+
   /** Validates and canonicalizes: algorithm names via {@link Names}, blank strings to null. */
   public CryptoAsset {
     Objects.requireNonNull(primitive, "primitive");
@@ -105,17 +108,21 @@ public record CryptoAsset(
     String algorithm = parts[0];
     String mode = parts.length > 1 ? parts[1] : null;
     String padding = parts.length > 2 ? parts[2] : null;
-    // AES_256/GCM/NoPadding style names carry the key size in the algorithm
-    int underscore = algorithm.indexOf('_');
-    if (underscore > 0) {
+    // AES_256/GCM/NoPadding style names carry the key size in the algorithm. Only a strictly
+    // positive run of ASCII digits is a size: AES_-128 or AES_0 stays the (unknown) name it is, so
+    // a malformed suffix can never be read as "size not observed" and approved.
+    Matcher sized = SIZE_SUFFIX.matcher(algorithm);
+    if (sized.matches()) {
       try {
-        int named = Integer.parseInt(algorithm.substring(underscore + 1));
-        algorithm = algorithm.substring(0, underscore);
-        if (keySize == 0) {
-          keySize = named;
+        int named = Integer.parseInt(sized.group(2));
+        if (named > 0) {
+          algorithm = sized.group(1);
+          if (keySize <= 0) {
+            keySize = named;
+          }
         }
       } catch (NumberFormatException ignored) {
-        // not a size suffix
+        // too large for a key size: not a size suffix
       }
     }
     return new CryptoAsset(

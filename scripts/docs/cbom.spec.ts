@@ -16,7 +16,7 @@ const evidence = {
   specVersion: '1.6',
   metadata: {
     properties: properties({
-      policy: 'cryptocensus-default/6',
+      policy: 'cryptocensus-default/7',
       missingTargets: 'sun.security.ssl.SSLSessionImpl=not-loaded',
       dropped: '0',
     }),
