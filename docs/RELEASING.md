@@ -201,8 +201,10 @@ The maintainer returns to the frozen candidate checkout, confirms a clean worktr
 
 ```sh
 ./mvnw -B -ntp -P release deploy -Dgpg.bestPractices=true \
-  -Dgpg.keyname=YOUR_PUBLIC_KEY_FINGERPRINT
+  -Dgpg.keyname='YOUR_PUBLIC_KEY_FINGERPRINT!'
 ```
+
+The trailing `!` makes GnuPG use exactly that key, not a subkey it would otherwise prefer; the stable workflow passes the fingerprint the same way. Quote the value so the shell does not interpret `!`.
 
 The profile has `autoPublish=false` and waits until validation. Confirm the deployment reaches **VALIDATED**, record its deployment ID, and inspect the uploaded artifact list. This step rebuilds/signs, so compare its artifact contents with the accepted source and record the uploaded checksums; unsigned-package testing alone does not prove the signed bundle's identity. Do not use `-Dgpg.skip` for this step.
 
@@ -220,7 +222,7 @@ Repeat the external Maven and standalone smoke tests with new empty caches. Down
 
 ## Publish and verify public resolution
 
-The maintainer explicitly publishes the accepted deployment in Central Portal. Wait for status **PUBLISHED**, then remove the candidate settings/repository and all authentication from the consumer test. Use new empty local caches and ordinary Central resolution to repeat the quickstart and standalone download/signature verification. Confirm parent/core/agent/delivery/CLI/plugin coordinates, classifiers and POMs resolve from `repo.maven.apache.org`.
+The maintainer explicitly publishes the accepted deployment in Central Portal. Wait for status **PUBLISHED**, then remove the candidate settings/repository and all authentication from the consumer test. Use new empty local caches and ordinary Central resolution to repeat the quickstart and standalone download/signature verification. Confirm all eight coordinates (parent, core, annotations, assessment, agent, delivery, CLI and plugin), classifiers and POMs resolve from `repo.maven.apache.org`.
 
 Complete the accepted gitflow release: merge the release into `main`, create the release tag identifying the verified source, merge back to `develop`, and advance development to `0.1.1-SNAPSHOT` with development SCM metadata reset to `HEAD`. Review and authorize remote pushes and the GitHub release separately. Publish the signing-key fingerprint and artifact SHA-256 values with the release record, then update installation text to reflect verified public availability. Never reuse an already published version for different bytes.
 
@@ -228,7 +230,7 @@ Complete the accepted gitflow release: merge the release into `main`, create the
 
 The repository is public, and GitHub private vulnerability reporting is enabled. Before announcing an artifact release, verify that a separate signed-in account can open the [private reporting form](https://github.com/DevelopmentSprint/crypto-census/security/advisories/new), without submitting a test vulnerability. Keep the email fallback in [SECURITY.md](../SECURITY.md).
 
-Protections on `develop` and `main` require pull requests, the 13 mandatory jobs named in [CONFORMANCE.md](CONFORMANCE.md), and an up-to-date branch; they apply to administrators and block force pushes and deletion. Recheck these settings through the API/UI before release. The configured approving-review count is zero, so an independent review remains a release-process gate rather than a GitHub-enforced approval. Record that review and verify all required jobs for the exact candidate; the advisory early-access failure is not a required-job failure.
+Protections on `develop` and `main` require pull requests, the required status checks, and an up-to-date branch. On `develop` the required checks are the **Required CI** aggregate, which fails unless every job listed in [CONFORMANCE.md](CONFORMANCE.md) passes, and **Build and check documentation**. Confirm that `main` requires the same checks before opening the release pull request; they apply to administrators and block force pushes and deletion. Recheck these settings through the API/UI before release. The configured approving-review count is zero, so an independent review remains a release-process gate rather than a GitHub-enforced approval. Record that review and verify all required jobs for the exact candidate; the advisory early-access failure is not a required-job failure.
 
 Keep the release checklist, security-channel check, dependency-scan record, history-scan scope, CI results and artifact evidence together. Source changes remain reviewable even when operator credentials or hosting settings are still pending; record those gates as pending rather than claiming publication readiness.
 

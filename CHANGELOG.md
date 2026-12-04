@@ -62,6 +62,13 @@ All notable changes to Crypto Census. The format follows
 
 ### Fixed
 
+- `census-assessment` JARs now include `META-INF/LICENSE` and `META-INF/NOTICE`, like every other published JAR.
+- The `census-cli` executable JAR publishes a dependency-reduced POM, so Maven consumers no longer receive both the shaded classes and the same dependencies transitively. It no longer carries a stray SLF4J `module-info.class`, declares `Multi-Release: true` and `Implementation-Version`, keeps third-party license and notice content, and uses the same SLF4J version as the rest of the build.
+- Delivery no longer retries, or reports as an ambiguous possible upload, failures where nothing was sent: local request or credential validation now fails with `INVALID_PROTOCOL_REQUEST` or `INVALID_AUTHENTICATION_SECRET`. Every TLS failure, including peer-verification and protocol errors, is reported as `TLS_FAILURE` and is not retried. Retries use capped exponential backoff with jitter within the remaining deadline instead of a linear delay.
+- Authenticated-proxy delivery accepts `HTTPS://` endpoints written in upper case, and delivery refuses to run with `javax.net.debug` or verbose JDK HTTP client logging, which would write credentials and CBOM content to the console.
+- The release bundle verifier reports the real artifact count and checks JAR contents (license and notice files, agent relocation and manifest, CLI contents, plugin descriptor, report assets) and POM metadata.
+- CI dogfooding and snapshot publishing keep working after `develop` moves to the next `-SNAPSHOT` version.
+
 - Unknown signature hashes no longer hide independently broken signing keys when unknown verdicts are permitted. Raw signatures no longer bypass the default unknown-hash safeguard.
 - The quickstart no longer hardcodes a policy threshold or silently permits SHA-1; documented command-line overrides now change enforcement.
 - Oversized default-limit inventories remain readable by compacting attribution, with consistent console/CBOM reporting and conservative JDK-only filtering.
@@ -79,7 +86,7 @@ All notable changes to Crypto Census. The format follows
   JSSE.
 - `-Dnet.bytebuddy.experimental=true` had no effect, because shading relocated the property name.
 - The Maven plugin's own Invoker tests failed on JDK 27 (Groovy 4.0.31 could not read Java 27 class
-  files); they now use Groovy 4.0.33.
+  files); they now use Groovy 6.0.1.
 
 ### Deprecated
 
