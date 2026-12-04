@@ -26,6 +26,9 @@ public final class Names {
    */
   public static final int MAX_LENGTH = 256;
 
+  /** Canonical name of the RSA probabilistic signature scheme (RFC 8017). */
+  public static final String RSASSA_PSS = "RSASSA-PSS";
+
   /** Algorithm OIDs, as accepted by the JCA (with or without an {@code OID.} prefix). */
   private static final Map<String, String> OIDS =
       Map.ofEntries(
@@ -90,6 +93,19 @@ public final class Names {
           entry("SHA512/224", "SHA-512/224"),
           entry("SHA512/256", "SHA-512/256"));
 
+  /**
+   * RSASSA-PSS spellings that providers accept, keyed by their upper-case form. One canonical name
+   * keeps bare and {@code <hash>with<key>} PSS signatures on the policy's allow-list.
+   */
+  private static final Map<String, String> PSS_ALIASES =
+      Map.of("RSA-PSS", RSASSA_PSS, "RSAPSS", RSASSA_PSS, "RSASSA-PSS", RSASSA_PSS);
+
+  /**
+   * Hash spellings in {@code <hash>with<key>} names (dashes already removed) that alias another
+   * hash: {@code SHAwithDSA} is the JDK's SHA-1 DSA signature.
+   */
+  private static final Map<String, String> SIGNATURE_HASHES = Map.of("SHA", "SHA1");
+
   private static final Pattern SIGNATURE =
       Pattern.compile("(.+?)WITH(.+)", Pattern.CASE_INSENSITIVE);
 
@@ -97,8 +113,9 @@ public final class Names {
 
   /**
    * Canonical name for an algorithm reached through {@code primitive}: OIDs resolved, whitespace
-   * removed, digest aliases unified, and the hash part of {@code <hash>with<key>} signatures
-   * normalized ({@code SHA-256withRSA -> SHA256withRSA}).
+   * removed, digest aliases unified, RSASSA-PSS aliases ({@code RSA-PSS}, {@code RSAPSS}) unified,
+   * and the hash part of {@code <hash>with<key>} signatures normalized ({@code SHA-256withRSA ->
+   * SHA256withRSA}, {@code SHAwithDSA -> SHA1withDSA}).
    */
   public static String canonical(Primitive primitive, String algorithm) {
     if (algorithm == null) {
@@ -120,10 +137,14 @@ public final class Names {
       Matcher m = SIGNATURE.matcher(a);
       if (m.matches()) {
         String hash = m.group(1).replace("-", "").toUpperCase(Locale.ROOT);
-        return hash + "with" + m.group(2);
+        return SIGNATURE_HASHES.getOrDefault(hash, hash) + "with" + pss(m.group(2));
       }
     }
-    return a;
+    return pss(a);
+  }
+
+  private static String pss(String name) {
+    return PSS_ALIASES.getOrDefault(name.toUpperCase(Locale.ROOT), name);
   }
 
   /** Applies {@link #canonical} to each part of a {@code alg/mode/padding} transformation. */

@@ -30,13 +30,13 @@ fails the build by default.
 
 ## Risk policy
 
-Policy `cryptocensus-default/6`, recorded in every CBOM. It uses allow-lists only: algorithms, block
+Policy `cryptocensus-default/7`, recorded in every CBOM. It uses allow-lists only: algorithms, block
 cipher modes, paddings, signature key types and TLS suites must each be recognized, or the verdict is
 `unknown`. Hash and key-size rules are evaluated separately per operation and the more severe wins.
 
 | Risk                 | Examples                                                                 | Basis                    |
 |----------------------|--------------------------------------------------------------------------|--------------------------|
-| `broken`             | DES, RC4, MD5, SHA-1 *signing*, DSA *signing* (FIPS 186-5), TDEA *encryption*, RSA key transport below 2048 bits or with PKCS#1 v1.5 padding (*encryption and decryption*, SP 800-131A §6), RSA signing < 2048, RSA verify < 1024, DSA verify < 512, HMAC/KMAC keys < 112 bits, TLS 1.0/1.1 | SP 800-131A Rev. 2, RFC 8996 |
+| `broken`             | DES, RC4, MD4/MD5 (including `MD4with*` signatures), SHA-1 *signing* (including the `SHAwith*` spelling), DSA *signing* (FIPS 186-5), TDEA *encryption*, RSA key transport below 2048 bits or with PKCS#1 v1.5 padding (*encryption and decryption*, SP 800-131A §6), RSA signing < 2048, RSA verify < 1024, DSA verify < 512, HMAC/KMAC keys < 112 bits, TLS 1.0/1.1 | SP 800-131A Rev. 2, RFC 8996 |
 | `weak`               | ECB (including a bare `"AES"`, which defaults to ECB), PCBC, SHA-1 digests, legacy use only (SHA-1 *verify*, TDEA *decrypt*, RSA 1024–2047 *verify*, DSA 512–2047 *verify*, ECDSA 160–223 *verify*), Blowfish, CBC/static-RSA TLS suites | SP 800-131A Table 2, Sweet32 |
 | `quantum-vulnerable` | RSA, ECDSA, ECDH, X25519, Ed25519, DH, DSA verification                  | Shor's algorithm         |
 | `acceptable`         | AES-128/192, SHA-256, HMAC-SHA-256, TLS 1.2/1.3 AEAD suites               | classically secure       |
@@ -63,4 +63,6 @@ cryptography is reported as quantum-vulnerable.
 
 Raw `NONEwith*` signatures have an unobserved external hash and are `unknown`, unless an independently broken key makes the verdict `broken`. Unrecognized signature hashes and RSA paddings also preserve independently broken key findings. An unrecognized signature key type preserves a recognized broken hash, including MD5 or SHA-1 signing. An [explicit exception](MAVEN.md#reviewed-exceptions) is available when you have reviewed the external hashing.
 
-TLS classification requires a recognized protocol before evaluating its suite. An unrecognized protocol/suite combination stays `unknown` and fails the default gate; the policy does not infer suite security for a protocol it cannot classify.
+Spellings of one algorithm get one verdict. `RSA-PSS` and `RSAPSS` are canonicalized to `RSASSA-PSS`, bare and in `<hash>with<key>` names (`SHA256withRSA-PSS` is `SHA256withRSASSA-PSS`). A `SHA` hash in a signature name is SHA-1. The dash-free OAEP paddings Bouncy Castle accepts (`OAEPWithSHA256AndMGF1Padding`) are judged like their dashed standard names. A key size carried in a cipher name (`AES_256/GCM/NoPadding`) counts only as strictly positive ASCII digits; `AES_-128` or `AES_0` stays an unrecognized, `unknown` name rather than an AES cipher of unobserved size. The HMAC/KMAC 112-bit key floor applies to recognized MACs; an unrecognized MAC name is `unknown` whatever its key length.
+
+TLS classification requires a recognized protocol before evaluating its suite. An unrecognized protocol/suite combination stays `unknown` and fails the default gate; the policy does not infer suite security for a protocol it cannot classify. DTLS sessions are classified like TLS; because the CycloneDX 1.6 protocol vocabulary has no DTLS entry, their CBOM protocol type is `other` and the version keeps its `DTLSv` prefix.

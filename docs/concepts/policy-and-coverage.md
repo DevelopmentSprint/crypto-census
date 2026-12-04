@@ -4,7 +4,7 @@ Census evaluates observed assets with a versioned policy and evaluates the colle
 
 ## Read verdicts in context
 
-The current policy identifier is `cryptocensus-default/6`. Its allow-lists recognize algorithms, parameters, signature key types, and TLS combinations. An unrecognized value remains `unknown`; Census does not infer safety from a plausible name.
+The current policy identifier is `cryptocensus-default/7`. Its allow-lists recognize algorithms, parameters, signature key types, and TLS combinations. An unrecognized value remains `unknown`; Census does not infer safety from a plausible name.
 
 | Verdict | Interpretation | Typical next action |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 def bom = new groovy.json.JsonSlurper().parse(new File(basedir, "target/cryptocensus/cbom.json"))
 def props = { component -> component.get('properties').collectEntries { [(it.name): it.value] } }
-assert props(bom.metadata)["cryptocensus:policy"] == "cryptocensus-default/6"
+assert props(bom.metadata)["cryptocensus:policy"] == "cryptocensus-default/7"
 def log = new File(basedir, "build.log").text
 def raw = bom.components.collect(props).findAll { it["cryptocensus:algorithm"] == "NONEwithECDSA" }
 assert raw.size() == 2 : "both raw signing and verification must be recorded"
