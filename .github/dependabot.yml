@@ -17,6 +17,10 @@ updates:
           - "com.github.spotbugs:*"
           - "com.h3xstream.findsecbugs:*"
           - "com.google.errorprone:*"
+      # slf4j-api and its bindings share the slf4j.version property and move together.
+      slf4j:
+        patterns:
+          - "org.slf4j:*"
     ignore:
       # 3.x validates Jackson 3 (tools.jackson) nodes; this project is on Jackson 2.
       # Adopting it is a Jackson migration decision, not a routine bump (census-9w2).
