@@ -18,7 +18,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import javax.net.ssl.SSLHandshakeException;
+import javax.net.ssl.SSLException;
 import javax.net.ssl.SSLParameters;
 
 /** One bounded delivery attempt, retaining the original evidence and an atomic safe receipt. */
@@ -124,14 +124,21 @@ public final class DeliveryEngine {
     }
     CompletableFuture<HttpResponse<Void>> future = null;
     try {
-      HttpClient client = client(request.options());
+      final HttpClient client = client(request.options());
       long remaining = request.options().overallTimeout().toNanos() - (System.nanoTime() - started);
       if (remaining <= 0) {
         return failure(digest, identity, DeliveryReceipt.Outcome.FAILED, "DEADLINE_BEFORE_SEND");
       }
       Duration timeout =
           Duration.ofNanos(Math.min(remaining, request.options().requestTimeout().toNanos()));
-      HttpRequest message = adapter.prepare(request, bytes, digest, identity, timeout);
+      final HttpRequest message;
+      try {
+        message = adapter.prepare(request, bytes, digest, identity, timeout);
+      } catch (IllegalArgumentException error) {
+        // Local request construction failed: nothing was sent, so the outcome is definite.
+        return failure(
+            digest, identity, DeliveryReceipt.Outcome.FAILED, "INVALID_PROTOCOL_REQUEST");
+      }
       if (request.options().authenticatedProxy() != null) {
         var response =
             AuthenticatedProxyTransport.send(request.options(), message, bytes, 65536, timeout);
@@ -192,7 +199,7 @@ public final class DeliveryEngine {
     return builder.build();
   }
 
-  private static String reason(Throwable failure) {
+  static String reason(Throwable failure) {
     Throwable current = failure;
     for (int depth = 0; current != null && depth < 16; depth++, current = current.getCause()) {
       if (current instanceof BoundedResponseSubscriber.ResponseTooLargeException) {
@@ -201,7 +208,9 @@ public final class DeliveryEngine {
       if (current instanceof HttpTimeoutException) {
         return "TIMEOUT";
       }
-      if (current instanceof SSLHandshakeException) {
+      // Handshake, unverified-peer and protocol failures are TLS security conditions, not
+      // transient outages; they are never presented as a retryable transport failure.
+      if (current instanceof SSLException) {
         return "TLS_FAILURE";
       }
     }

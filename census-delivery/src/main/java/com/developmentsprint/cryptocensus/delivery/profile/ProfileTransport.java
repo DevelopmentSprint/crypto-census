@@ -58,6 +58,23 @@ final class ProfileTransport {
     client = builder.build();
   }
 
+  /**
+   * Failure codes returned before any byte reached the network. They are never retried and never
+   * make an upload ambiguous: the destination cannot have observed the request.
+   */
+  static final Set<String> NOT_SENT =
+      Set.of(
+          "UNSAFE_AUTOMATIC_RETRY",
+          "UNSAFE_TRANSPORT_LOGGING",
+          "DEADLINE_BEFORE_SEND",
+          "OPERATION_TIMEOUT",
+          "INVALID_PROTOCOL_REQUEST",
+          "INVALID_AUTHENTICATION_SECRET");
+
+  static boolean notSent(ProtocolResponse response) {
+    return response.failureCode() != null && NOT_SENT.contains(response.failureCode());
+  }
+
   ProtocolResponse send(
       URI base,
       AdapterRequest request,
@@ -73,14 +90,25 @@ final class ProfileTransport {
         options.authenticatedProxy() != null)) {
       return failure("UNSAFE_TRANSPORT_LOGGING");
     }
+    // Local validation completes before the transport block, so a defect here is reported as a
+    // definite, non-retryable pre-send failure instead of an ambiguous transport failure.
+    final byte[] body = request.body();
+    final HttpRequest.Builder message;
+    try {
+      message = prepare(base, request, body);
+    } catch (IllegalArgumentException error) {
+      return failure("INVALID_PROTOCOL_REQUEST");
+    }
+    try {
+      authenticate(message, secret, scheme);
+    } catch (IllegalArgumentException error) {
+      return failure("INVALID_AUTHENTICATION_SECRET");
+    }
     CompletableFuture<HttpResponse<byte[]>> future = null;
     try {
       long remaining = remaining();
       if (remaining <= 0) {
         return failure("DEADLINE_BEFORE_SEND");
-      }
-      if (request.delayMillis() < 0 || request.delayMillis() > 1000) {
-        throw new IllegalArgumentException("Invalid protocol delay");
       }
       if (request.delayMillis() > 0) {
         long delay = TimeUnit.MILLISECONDS.toNanos(request.delayMillis());
@@ -93,57 +121,9 @@ final class ProfileTransport {
       if (remaining <= 0) {
         return failure("DEADLINE_BEFORE_SEND");
       }
-      final URI endpoint = resolve(base, request.relativePath());
-      if (!Set.of("GET", "POST", "PUT").contains(request.method())
-          || request.mutation() == "GET".equals(request.method())) {
-        throw new IllegalArgumentException("Invalid protocol method");
-      }
-      byte[] body = request.body();
-      if (body.length > 16 * 1024 * 1024 + 16384) {
-        throw new IllegalArgumentException("Protocol request too large");
-      }
-      if ("GET".equals(request.method()) && body.length != 0) {
-        throw new IllegalArgumentException("Read-only request cannot carry a body");
-      }
       long limit = Math.min(remaining, options.requestTimeout().toNanos());
       final long attempt = System.nanoTime();
-      HttpRequest.Builder message =
-          HttpRequest.newBuilder(endpoint)
-              .timeout(Duration.ofNanos(limit))
-              .header("Accept", "application/json");
-      if (request.contentType() != null) {
-        if (!request.contentType().matches("[\\x20-\\x7e]{1,256}")) {
-          throw new IllegalArgumentException("Invalid request content type");
-        }
-        message.header("Content-Type", request.contentType());
-      }
-      for (Map.Entry<String, String> header : request.headers().entrySet()) {
-        if (!Set.of("X-Correlation-Id", "X-Tenant-Id", "Idempotency-Key").contains(header.getKey())
-            || !header.getValue().matches("[\\x21-\\x7e]{1,256}")) {
-          throw new IllegalArgumentException("Unsupported extension header");
-        }
-        message.header(header.getKey(), header.getValue());
-      }
-      if (scheme == AdapterOptions.AuthenticationScheme.BASIC) {
-        SecretReference.validateBasic(secret);
-      }
-      if (secret != null) {
-        if (secret.isEmpty() || secret.length() > 8192 || !secret.matches("[\\x21-\\x7e]+")) {
-          throw new IllegalArgumentException("Invalid resolved authentication secret");
-        }
-        message.header(
-            scheme == AdapterOptions.AuthenticationScheme.API_KEY ? "X-Api-Key" : "Authorization",
-            switch (scheme) {
-              case API_KEY -> secret;
-              case BEARER -> "Bearer " + secret;
-              case BASIC -> "Basic " + secret;
-            });
-      }
-      message.method(
-          request.method(),
-          body.length == 0
-              ? HttpRequest.BodyPublishers.noBody()
-              : HttpRequest.BodyPublishers.ofByteArray(body));
+      message.timeout(Duration.ofNanos(limit));
       if (options.authenticatedProxy() != null) {
         var response =
             AuthenticatedProxyTransport.send(
@@ -183,6 +163,65 @@ final class ProfileTransport {
     }
   }
 
+  /** Validates every adapter-controlled field and builds the request without credentials. */
+  private static HttpRequest.Builder prepare(URI base, AdapterRequest request, byte[] body) {
+    if (request.delayMillis() < 0 || request.delayMillis() > 1000) {
+      throw new IllegalArgumentException("Invalid protocol delay");
+    }
+    final URI endpoint = resolve(base, request.relativePath());
+    if (!Set.of("GET", "POST", "PUT").contains(request.method())
+        || request.mutation() == "GET".equals(request.method())) {
+      throw new IllegalArgumentException("Invalid protocol method");
+    }
+    if (body.length > 16 * 1024 * 1024 + 16384) {
+      throw new IllegalArgumentException("Protocol request too large");
+    }
+    if ("GET".equals(request.method()) && body.length != 0) {
+      throw new IllegalArgumentException("Read-only request cannot carry a body");
+    }
+    HttpRequest.Builder message =
+        HttpRequest.newBuilder(endpoint).header("Accept", "application/json");
+    if (request.contentType() != null) {
+      if (!request.contentType().matches("[\\x20-\\x7e]{1,256}")) {
+        throw new IllegalArgumentException("Invalid request content type");
+      }
+      message.header("Content-Type", request.contentType());
+    }
+    for (Map.Entry<String, String> header : request.headers().entrySet()) {
+      if (!Set.of("X-Correlation-Id", "X-Tenant-Id", "Idempotency-Key").contains(header.getKey())
+          || !header.getValue().matches("[\\x21-\\x7e]{1,256}")) {
+        throw new IllegalArgumentException("Unsupported extension header");
+      }
+      message.header(header.getKey(), header.getValue());
+    }
+    message.method(
+        request.method(),
+        body.length == 0
+            ? HttpRequest.BodyPublishers.noBody()
+            : HttpRequest.BodyPublishers.ofByteArray(body));
+    return message;
+  }
+
+  /** Validates the resolved secret; the message never includes the rejected value. */
+  private static void authenticate(
+      HttpRequest.Builder message, String secret, AdapterOptions.AuthenticationScheme scheme) {
+    if (scheme == AdapterOptions.AuthenticationScheme.BASIC) {
+      SecretReference.validateBasic(secret);
+    }
+    if (secret != null) {
+      if (secret.isEmpty() || secret.length() > 8192 || !secret.matches("[\\x21-\\x7e]+")) {
+        throw new IllegalArgumentException("Invalid resolved authentication secret");
+      }
+      message.header(
+          scheme == AdapterOptions.AuthenticationScheme.API_KEY ? "X-Api-Key" : "Authorization",
+          switch (scheme) {
+            case API_KEY -> secret;
+            case BEARER -> "Bearer " + secret;
+            case BASIC -> "Basic " + secret;
+          });
+    }
+  }
+
   long remaining() {
     return options.overallTimeout().toNanos() - (System.nanoTime() - started);
   }
@@ -217,7 +256,7 @@ final class ProfileTransport {
     return new ProtocolResponse(0, new byte[0], code);
   }
 
-  private static String reason(Throwable error) {
+  static String reason(Throwable error) {
     Throwable current = error;
     for (int i = 0; i < 16 && current != null; i++, current = current.getCause()) {
       if (current instanceof BodyLimit) {
@@ -226,7 +265,9 @@ final class ProfileTransport {
       if (current instanceof java.net.http.HttpTimeoutException) {
         return "TIMEOUT";
       }
-      if (current instanceof javax.net.ssl.SSLHandshakeException) {
+      // Any TLS-layer failure (handshake, unverified peer, protocol violation) is a security
+      // condition, not a transient outage, so it is never retried.
+      if (current instanceof javax.net.ssl.SSLException) {
         return "TLS_FAILURE";
       }
     }
