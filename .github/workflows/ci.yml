@@ -210,12 +210,17 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PYTHON'
-          import hashlib, os, uuid
+          import hashlib, os, re, uuid
+          import xml.etree.ElementTree as ET
+          # The plugin goals below must use the reactor version installed above, including x.y.z-SNAPSHOT.
+          version = ET.parse("pom.xml").getroot().findtext("{http://maven.apache.org/POM/4.0.0}version")
+          if not version or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(-SNAPSHOT)?", version):
+              raise SystemExit("Unexpected reactor version")
           run_id = str(uuid.uuid4())
           module_hash = hashlib.sha256(b"com.developmentsprint:census-demo").hexdigest()
           run_dir = f"census-demo/target/cryptocensus/run-{run_id}-{module_hash}"
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write(f"run_id={run_id}\nrun_dir={run_dir}\nmanifest={run_dir}/revisions/1/manifest.json\n")
+              output.write(f"version={version}\nrun_id={run_id}\nrun_dir={run_dir}\nmanifest={run_dir}/revisions/1/manifest.json\n")
           PYTHON
       - name: Scan the payments workload with the Maven plugin
         id: scan
@@ -227,13 +232,14 @@ jobs:
         env:
           PRODUCER_OUTCOME: ${{ steps.scan.outcome }}
           CENSUS_RUN_ID: ${{ steps.evidence.outputs.run_id }}
+          CENSUS_VERSION: ${{ steps.evidence.outputs.version }}
         run: |
           case "$PRODUCER_OUTCOME" in
             success) outcome=passed ;;
             failure) outcome=failed ;;
             *) outcome=unknown ;;
           esac
-          ./mvnw -B -ntp -pl census-demo com.developmentsprint:census-maven-plugin:0.1.0:report \
+          ./mvnw -B -ntp -pl census-demo com.developmentsprint:census-maven-plugin:"$CENSUS_VERSION":report \
             -Dcensus.runId="$CENSUS_RUN_ID" -Dcensus.testOutcome="$outcome"
       - name: Require a nonempty cryptographic inventory
         if: always() && steps.report.outcome == 'success'
@@ -258,8 +264,9 @@ jobs:
         env:
           CENSUS_RUN_ID: ${{ steps.evidence.outputs.run_id }}
           CENSUS_MANIFEST: ${{ steps.evidence.outputs.manifest }}
+          CENSUS_VERSION: ${{ steps.evidence.outputs.version }}
         run: |
-          ./mvnw -B -ntp -pl census-demo com.developmentsprint:census-maven-plugin:0.1.0:enforce \
+          ./mvnw -B -ntp -pl census-demo com.developmentsprint:census-maven-plugin:"$CENSUS_VERSION":enforce \
             -Dcensus.runId="$CENSUS_RUN_ID" -Dcensus.manifest="$GITHUB_WORKSPACE/$CENSUS_MANIFEST"
       - name: Test public example evidence boundary
         run: python3 scripts/docs/example_cbom_test.py

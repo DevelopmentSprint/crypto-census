@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 from urllib.parse import quote
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = "com.developmentsprint.cryptocensus.it.EnrichmentMeasurementWorkload"
@@ -198,7 +199,8 @@ def main():
         if os.environ.get(variable):
             parser.error(f"Unset {variable} for an uncontaminated child JVM configuration")
     out.mkdir(parents=True)
-    agent = ROOT / "census-agent/target/census-agent-0.1.0.jar"
+    version = ET.parse(ROOT / "pom.xml").getroot().findtext("{http://maven.apache.org/POM/4.0.0}version")
+    agent = ROOT / f"census-agent/target/census-agent-{version}.jar"
     annotations = ROOT / "census-annotations/target/classes"
     if not agent.is_file():
         parser.error("Build first: ./mvnw -pl census-agent -am package -DskipTests -Dgitbuildhook.gitconfig.skip=true")

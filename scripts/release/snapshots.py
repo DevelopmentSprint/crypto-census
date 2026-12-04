@@ -42,11 +42,32 @@ def reactor_versions(directory, expected):
             require(version is None or version == expected, f'Unexpected project version in {relative}')
 
 
+def source_version(pom):
+    """Return (source version, snapshot version) for either accepted develop state.
+
+    Before the first stable release, develop carries the release candidate version and its intended tag;
+    after a release, the runbook advances develop to the next x.y.z-SNAPSHOT with development SCM tag HEAD.
+    Any other combination (for example a SNAPSHOT that still names a release tag) is rejected.
+    """
+    root = ET.parse(pom).getroot()
+    version = root.findtext('m:version', namespaces=NS) or ''
+    if version.endswith('-SNAPSHOT'):
+        require(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+-SNAPSHOT', version), 'Unexpected development version')
+        require(root.findtext('m:groupId', namespaces=NS) == 'com.developmentsprint', 'Unexpected snapshot group')
+        require(root.findtext('m:scm/m:tag', namespaces=NS) == 'HEAD',
+                'A development SNAPSHOT must use SCM tag HEAD')
+        return version, version
+    stable = release_version(pom)
+    return stable, stable + '-SNAPSHOT'
+
+
 def prepare(directory):
     root = Path(directory)
-    stable = release_version(root / 'pom.xml')
+    stable, snapshot = source_version(root / 'pom.xml')
     reactor_versions(root, stable)
-    snapshot = stable + '-SNAPSHOT'
+    if stable == snapshot:
+        # Develop already carries the next development version; the checkout is published as-is.
+        return snapshot
     updates = {}
     for relative in ('pom.xml', *(f'{module}/pom.xml' for module in MODULE_DIRS)):
         path = root / relative
@@ -71,10 +92,10 @@ def preflight(args):
                      os.environ.get('GITHUB_REF'), args.expected_sha, sha)
     require(sha == os.environ.get('GITHUB_SHA'), 'Checkout must match workflow source')
     require(not command(['git', 'status', '--porcelain']).strip(), 'Snapshot source must be clean')
-    stable = release_version('pom.xml')
+    stable, snapshot = source_version('pom.xml')
     reactor_versions('.', stable)
     record = {'sourceSha': sha, 'sourceTree': command(['git', 'rev-parse', 'HEAD^{tree}']).strip(),
-              'sourceBranch': 'develop', 'sourceVersion': stable, 'snapshotVersion': stable + '-SNAPSHOT',
+              'sourceBranch': 'develop', 'sourceVersion': stable, 'snapshotVersion': snapshot,
               'ci': load_run(args.ci_run, sha, 'develop', 'ci.yml', CI_JOBS),
               'dependencies': load_run(args.dependency_run, sha, 'develop', 'dependency-check.yml', {'dependency-check'})}
     Path(args.output).write_text(json.dumps(record, indent=2) + '\n')
