@@ -32,6 +32,13 @@ MODULES = ("census-parent", "census-annotations", "census-core", "census-assessm
            "census-cli", "census-maven-plugin")
 PRIVATE_PARTS = {".beads", ".beadroad", ".dolt", "dolt", "embeddeddolt",
                  "proxieddb", ".beads-credential-key"}
+GROUP = "com.developmentsprint"
+AGENT_CLASS = "com.developmentsprint.cryptocensus.agent.CensusAgent"
+CLI_MAIN_CLASS = "com.developmentsprint.cryptocensus.cli.CensusCli"
+AGENT_PACKAGE = "com/developmentsprint/cryptocensus/agent/"
+# Third-party packages the agent bundles; each must appear only under the agent's shaded package.
+UNRELOCATED = ("net/bytebuddy/", "org/objectweb/", "com/developmentsprint/cryptocensus/core/")
+ASSESSMENT_RESOURCES = tuple(f"com/developmentsprint/cryptocensus/assessment/guided-report.{kind}" for kind in ("js", "css"))
 
 
 def require(condition, message):
@@ -146,6 +153,105 @@ def expected_artifacts(version):
     return expected
 
 
+def jar_manifest(jar):
+    """Main manifest attributes, honoring 72-byte continuation lines."""
+    attributes, key = {}, None
+    for line in jar.read("META-INF/MANIFEST.MF").decode("utf-8").splitlines():
+        if not line:
+            break
+        if line.startswith(" ") and key:
+            attributes[key] += line[1:]
+        else:
+            key, _, value = line.partition(": ")
+            attributes[key] = value
+    return attributes
+
+
+def jar_coordinates(name, version):
+    """(module, classifier or None) for a bundle path com/developmentsprint/<module>/<version>/<file>.jar."""
+    parts = name.split("/")
+    require(len(parts) == 5 and parts[:2] == GROUP.split(".") and parts[3] == version,
+            f"Unexpected JAR path: {name}")
+    module, stem = parts[2], parts[4].removesuffix(".jar")
+    base = f"{module}-{version}"
+    require(stem == base or stem.startswith(base + "-"), f"Unexpected JAR file name: {name}")
+    return module, (stem[len(base) + 1:] or None)
+
+
+def inspect_jar(name, jar, version):
+    """Content rules for one published JAR. Returns True when it is an executable CLI JAR."""
+    module, classifier = jar_coordinates(name, version)
+    entries = set(jar.namelist())
+    require(not any(PRIVATE_PARTS.intersection(Path(n).parts) for n in entries), "Private tracker path in release JAR")
+    require({"META-INF/LICENSE", "META-INF/NOTICE"} <= entries, f"{name} lacks META-INF/LICENSE and META-INF/NOTICE")
+    license_text = jar.read("META-INF/LICENSE").decode("utf-8", "replace")
+    require("Apache License" in license_text and "Version 2.0" in license_text,
+            f"{name} META-INF/LICENSE is not the Apache License 2.0")
+    notice = jar.read("META-INF/NOTICE").decode("utf-8", "replace")
+    require("Development Sprint" in notice, f"{name} META-INF/NOTICE lacks the project notice")
+    if classifier in ("sources", "javadoc"):
+        return False
+    if module == "census-cli":
+        # Keyed on every binary census-cli JAR so an executable classifier JAR is checked the same way.
+        require(not any(e.startswith((AGENT_PACKAGE, "net/bytebuddy/", "org/objectweb/")) for e in entries),
+                f"{name} must not contain agent classes, Byte Buddy or ASM")
+        return jar_manifest(jar).get("Main-Class") == CLI_MAIN_CLASS
+    if classifier is not None:
+        return False
+    if module == "census-agent":
+        manifest = jar_manifest(jar)
+        require(manifest.get("Premain-Class") == AGENT_CLASS and manifest.get("Agent-Class") == AGENT_CLASS,
+                f"{name} manifest must declare Premain-Class and Agent-Class {AGENT_CLASS}")
+        require(not any(e.startswith(UNRELOCATED) for e in entries),
+                f"{name} contains unrelocated Byte Buddy, ASM or census-core classes")
+        require(any(e.startswith(AGENT_PACKAGE + "shaded/bytebuddy/") for e in entries),
+                f"{name} lacks the relocated Byte Buddy classes")
+        require("META-INF/licenses/ASM" in entries and "Byte Buddy" in notice,
+                f"{name} lacks the bundled Byte Buddy notice or ASM license")
+    elif module == "census-maven-plugin":
+        require("META-INF/maven/plugin.xml" in entries, f"{name} lacks META-INF/maven/plugin.xml")
+    elif module == "census-assessment":
+        require(set(ASSESSMENT_RESOURCES) <= entries, f"{name} lacks the offline guided report resources")
+    return False
+
+
+def inspect_pom(name, project, parent_project, module, version):
+    """Central metadata: own name/description, coordinates and inherited url/licenses/developers/scm."""
+    def text(node, path):
+        return (node.findtext(path, namespaces=NS) or "").strip() if node is not None else ""
+
+    require(text(project, "m:artifactId") == module, f"{name} has the wrong artifactId")
+    parent = project.find("m:parent", NS)
+    if module == "census-parent":
+        require(parent is None, f"{name} must not have a parent")
+    else:
+        require(text(parent, "m:groupId") == GROUP and text(parent, "m:artifactId") == "census-parent"
+                and text(parent, "m:version") == version, f"{name} must inherit census-parent {version}")
+    require((text(project, "m:groupId") or text(parent, "m:groupId")) == GROUP, f"{name} has the wrong groupId")
+    require((text(project, "m:version") or text(parent, "m:version")) == version, f"{name} has the wrong version")
+    for field in ("name", "description"):
+        require(text(project, "m:" + field), f"{name} lacks <{field}>")
+    sources = (project, parent_project)
+    for label, path in (("url", "m:url"), ("license name", "m:licenses/m:license/m:name"),
+                        ("license url", "m:licenses/m:license/m:url"), ("developer", "m:developers/m:developer/m:name"),
+                        ("scm url", "m:scm/m:url"), ("scm connection", "m:scm/m:connection")):
+        require(any(text(source, path) for source in sources), f"{name} lacks inherited or declared {label}")
+
+
+def inspect_contents(archive, names, version):
+    """Check every JAR and POM in the bundle, not only the expected names, so an extra classifier is inspected."""
+    poms = {name: ET.fromstring(archive.read(name)) for name in names if name.endswith(".pom")}
+    parent_name = f"{GROUP.replace('.', '/')}/census-parent/{version}/census-parent-{version}.pom"
+    require(parent_name in poms, "Bundle lacks the census-parent POM")
+    for name, project in sorted(poms.items()):
+        inspect_pom(name, project, poms[parent_name], name.split("/")[2], version)
+    executable_cli = False
+    for name in sorted(n for n in names if n.endswith(".jar")):
+        with zipfile.ZipFile(io.BytesIO(archive.read(name))) as jar:
+            executable_cli |= inspect_jar(name, jar, version)
+    require(executable_cli, f"No census-cli JAR declares Main-Class {CLI_MAIN_CLASS}")
+
+
 def inspect_bundle(bundle, version, fingerprint, verify_signature):
     require(re.fullmatch(r"[0-9A-F]{40}", fingerprint), "A full uppercase signing fingerprint is required")
     expected = expected_artifacts(version)
@@ -165,13 +271,10 @@ def inspect_bundle(bundle, version, fingerprint, verify_signature):
             require(not ((info.external_attr >> 16) & 0o170000) == 0o120000, "Symlink in bundle")
             if info.is_dir():
                 require(any(name.startswith(info.filename) for name in expected), "Unexpected bundle directory")
+        inspect_contents(archive, names, version)
         for name in sorted(expected):
             data = archive.read(name)
             signature = archive.read(name + ".asc")
-            if name.endswith(".jar"):
-                with zipfile.ZipFile(io.BytesIO(data)) as jar:
-                    require(not any(PRIVATE_PARTS.intersection(Path(n).parts) for n in jar.namelist()),
-                            "Private tracker path in release JAR")
             verify_signature(data, signature, fingerprint)
             records.append({"path": name, "sha256": hashlib.sha256(data).hexdigest(),
                             "signatureSha256": hashlib.sha256(signature).hexdigest()})
@@ -203,7 +306,7 @@ def evidence(args):
     out.mkdir(parents=True, exist_ok=False)
     (out / "release-evidence.json").write_text(json.dumps(record, indent=2) + "\n")
     (out / "SHA256SUMS").write_text("".join(f"{item['sha256']}  {item['path']}\n" for item in records))
-    print("All 22 artifact signatures verified; inspected bundle is ready for staging")
+    print(f"All {len(records)} artifact signatures verified; inspected bundle is ready for staging")
 
 
 def main():
