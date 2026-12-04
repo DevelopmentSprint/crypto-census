@@ -39,7 +39,12 @@ class CensusCliTest {
   void helpAndArgumentErrorsAreActionableAndNeverEchoValues() {
     assertThat(run(List.of("--help"), Map.of())).isZero();
     assertThat(stdout.toString(StandardCharsets.UTF_8))
-        .contains("HTTP_ACCEPTED", "--token-env", "caller supplied");
+        .contains(
+            "HTTP_ACCEPTED",
+            "--token-env",
+            "caller supplied",
+            "Experimental destinations",
+            "artifactory, sonatype-sbom-manager, anchore-enterprise");
     assertThat(run(List.of("publish"), Map.of())).isEqualTo(2);
     assertThat(stderr.toString(StandardCharsets.UTF_8)).contains("Missing required --input");
     for (List<String> args :

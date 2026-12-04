@@ -18,6 +18,7 @@ All notable changes to Crypto Census. The format follows
   authentication findings and conservative PSK lineage handling.
 
 - Enterprise CBOM preparation and explicit delivery through the Maven plugin and standalone CLI, with pluggable destination profiles, offline plans, preflight checks and private delivery receipts. Original cryptographic evidence remains available separately from derived software-BOM combinations.
+- Experimental Sonatype SBOM Manager, JFrog Artifactory and Anchore Enterprise delivery adapters. They are contract-tested against local HTTPS fixtures derived from vendor documentation and have not been validated against a live commercial tenant; their options and capability declarations may change in a later release.
 - A guarded Dependency-Track 5.2 integration for dedicated crypto-only projects, with explicit acknowledgement of documented fidelity losses and preservation of the original CBOM. It does not replace a general software inventory or provide full-fidelity cryptographic ingestion.
 - A public repository with protected integration/release branches and [private vulnerability reporting](https://github.com/DevelopmentSprint/crypto-census/security/advisories/new).
 

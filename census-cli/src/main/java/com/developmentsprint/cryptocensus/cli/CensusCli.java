@@ -212,6 +212,9 @@ public final class CensusCli {
         "Profile planning is offline; preflight is authenticated read-only; publish may replace"
             + " configured inventory.");
     out.println(
+        "Experimental destinations (contract-tested, not validated against a live tenant):"
+            + " artifactory, sonatype-sbom-manager, anchore-enterprise.");
+    out.println(
         "Usage: java -jar census-cli.jar publish --input cbom.json --sha256 EXPECTED_SHA256");
     out.println("  --receipt delivery.json --endpoint https://inventory.example/ingest");
     out.println("  --destination-id inventory --application payments --module example:payments");
