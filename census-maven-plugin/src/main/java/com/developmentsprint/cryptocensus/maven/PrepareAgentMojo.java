@@ -182,6 +182,20 @@ public class PrepareAgentMojo extends AbstractMojo {
     getLog().debug("CBOMs for this run: " + runDir);
   }
 
+  /**
+   * Returns the resolved local file of a dependency, or {@code null} when it was not resolved.
+   *
+   * <p>Maven Resolver 2 (Maven 3.10 and later) deprecates {@code Artifact.getFile()} in favour of
+   * {@code getPath()}. This plugin supports Maven 3.6.3 and later (see {@code <prerequisites>}),
+   * and Resolver 1.x in Maven 3.6.3 through 3.9.x has no {@code getPath()}: calling it would fail
+   * with {@link NoSuchMethodError} there. Keep {@code getFile()} until the declared Maven minimum
+   * is raised to a release that ships Resolver 2.
+   */
+  @SuppressWarnings("deprecation")
+  private static File resolvedFile(org.eclipse.aether.artifact.Artifact artifact) {
+    return artifact.getFile();
+  }
+
   private String enrichmentOptions(File runDir) throws MojoExecutionException {
     if (!enrichment) {
       return "";
@@ -196,11 +210,12 @@ public class PrepareAgentMojo extends AbstractMojo {
       List<SourceCatalog.Entry> dependencies = new ArrayList<>();
       for (var dependency : result.getResolvedDependencies()) {
         var artifact = dependency.getArtifact();
-        if (artifact.getFile() != null) {
+        File file = resolvedFile(artifact);
+        if (file != null) {
           String id = artifact.getGroupId() + ":" + artifact.getArtifactId();
           SourceCatalog.Entry entry =
               SourceCatalogs.dependency(
-                  artifact.getFile(),
+                  file,
                   id,
                   artifact.getBaseVersion(),
                   artifact.getExtension(),
