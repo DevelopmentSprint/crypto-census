@@ -67,10 +67,14 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>17</maven.compiler.release>
 
-        <bytebuddy.version>1.18.14</bytebuddy.version>
+        <bytebuddy.version>1.18.17</bytebuddy.version>
+        <!-- one SLF4J release for the API and every binding (nop in the CLI, simple in tests) -->
+        <slf4j.version>2.0.20</slf4j.version>
+        <!-- 3.x requires Jackson 3 (tools.jackson); this project is still on Jackson 2 -->
+        <json-schema-validator.version>2.0.8</json-schema-validator.version>
         <junit.version>6.1.3</junit.version>
         <assertj.version>3.27.7</assertj.version>
-        <maven.api.version>3.9.16</maven.api.version>
+        <maven.api.version>3.10.2</maven.api.version>
         <maven.plugin.tools.version>3.16.0</maven.plugin.tools.version>
 
         <!-- conformance tests (test scope only; see docs/CONFORMANCE.md) -->
@@ -82,14 +86,14 @@
         <jakarta.servlet-api.version>6.1.0</jakarta.servlet-api.version>
 
         <!-- static analysis: see the "quality" profile -->
-        <spotless.version>3.11.0</spotless.version>
+        <spotless.version>3.12.0</spotless.version>
         <google-java-format.version>1.36.1</google-java-format.version>
-        <checkstyle.version>14.4.0</checkstyle.version>
-        <pmd.version>7.29.0</pmd.version>
+        <checkstyle.version>14.5.0</checkstyle.version>
+        <pmd.version>7.30.0</pmd.version>
         <spotbugs.version>4.10.5</spotbugs.version>
         <findsecbugs.version>1.14.0</findsecbugs.version>
         <errorprone.version>2.53.0</errorprone.version>
-        <jacoco.version>0.8.15</jacoco.version>
+        <jacoco.version>0.8.16</jacoco.version>
         <dependency-check.version>13.0.0</dependency-check.version>
         <quality.config.dir>${maven.multiModuleProjectDirectory}/config</quality.config.dir>
         <!-- coverage floors, set per module from measured values: they may only go up -->
@@ -102,7 +106,22 @@
             <dependency>
                 <groupId>org.slf4j</groupId>
                 <artifactId>slf4j-api</artifactId>
-                <version>2.0.20</version>
+                <version>${slf4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.slf4j</groupId>
+                <artifactId>slf4j-nop</artifactId>
+                <version>${slf4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.slf4j</groupId>
+                <artifactId>slf4j-simple</artifactId>
+                <version>${slf4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.networknt</groupId>
+                <artifactId>json-schema-validator</artifactId>
+                <version>${json-schema-validator.version}</version>
             </dependency>
             <!-- Override older validator transitives with the patched Jackson release family. -->
             <dependency>
@@ -187,12 +206,12 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-compiler-plugin</artifactId>
-                    <version>3.14.1</version>
+                    <version>3.16.0</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
-                    <version>3.5.4</version>
+                    <version>3.6.1</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -262,7 +281,7 @@
                         <dependency>
                             <groupId>org.codehaus.mojo</groupId>
                             <artifactId>extra-enforcer-rules</artifactId>
-                            <version>1.12.1</version>
+                            <version>1.13.0</version>
                         </dependency>
                     </dependencies>
                 </plugin>

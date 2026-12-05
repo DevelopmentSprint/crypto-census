@@ -91,7 +91,7 @@ class ProfileTransportTest {
                     AdapterOptions.AuthenticationScheme.BASIC,
                     64)
                 .failureCode())
-        .isEqualTo("TRANSPORT_FAILURE");
+        .isEqualTo("INVALID_AUTHENTICATION_SECRET");
     assertThat(requests.get()).isZero();
   }
 
@@ -166,7 +166,7 @@ class ProfileTransportTest {
               transport
                   .send(endpoint, request, null, AdapterOptions.AuthenticationScheme.BEARER, 64)
                   .failureCode())
-          .isEqualTo("TRANSPORT_FAILURE");
+          .isEqualTo("INVALID_PROTOCOL_REQUEST");
     }
     assertThat(
             transport
@@ -177,8 +177,51 @@ class ProfileTransportTest {
                     AdapterOptions.AuthenticationScheme.API_KEY,
                     64)
                 .failureCode())
-        .isEqualTo("TRANSPORT_FAILURE");
+        .isEqualTo("INVALID_AUTHENTICATION_SECRET");
     assertThat(requests.get()).isZero();
+  }
+
+  @Test
+  void everyTlsSecurityFailureIsClassifiedNonRetryable() {
+    for (Throwable tls :
+        new Throwable[] {
+          new javax.net.ssl.SSLHandshakeException("handshake"),
+          new javax.net.ssl.SSLPeerUnverifiedException("peer"),
+          new javax.net.ssl.SSLProtocolException("protocol"),
+          new javax.net.ssl.SSLKeyException("key"),
+          new javax.net.ssl.SSLException("generic")
+        }) {
+      String reason =
+          ProfileTransport.reason(
+              new java.util.concurrent.ExecutionException(new java.io.IOException(tls)));
+      assertThat(reason).as(tls.getClass().getSimpleName()).isEqualTo("TLS_FAILURE");
+      assertThat(RetryPolicy.eligible(new ProtocolResponse(0, new byte[0], reason))).isFalse();
+    }
+    assertThat(
+            ProfileTransport.reason(
+                new java.util.concurrent.ExecutionException(
+                    new java.net.ConnectException("refused"))))
+        .isEqualTo("TRANSPORT_FAILURE");
+  }
+
+  @Test
+  void localValidationFailuresAreMarkedAsNeverSent() {
+    for (String code :
+        new String[] {
+          "INVALID_PROTOCOL_REQUEST",
+          "INVALID_AUTHENTICATION_SECRET",
+          "DEADLINE_BEFORE_SEND",
+          "OPERATION_TIMEOUT",
+          "UNSAFE_TRANSPORT_LOGGING",
+          "UNSAFE_AUTOMATIC_RETRY"
+        }) {
+      assertThat(ProfileTransport.notSent(new ProtocolResponse(0, new byte[0], code))).isTrue();
+    }
+    for (String code :
+        new String[] {"TIMEOUT", "TRANSPORT_FAILURE", "INTERRUPTED", "TLS_FAILURE"}) {
+      assertThat(ProfileTransport.notSent(new ProtocolResponse(0, new byte[0], code))).isFalse();
+    }
+    assertThat(ProfileTransport.notSent(new ProtocolResponse(503, new byte[0], null))).isFalse();
   }
 
   @Test

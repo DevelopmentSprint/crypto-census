@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
 ADAPTERS = {"artifactory", "anchore-enterprise", "sonatype-sbom-manager"}
@@ -27,6 +28,14 @@ def write_private(path: Path, value: dict) -> None:
         os.chmod(path, 0o600)
         json.dump(value, stream, indent=2, sort_keys=True)
         stream.write("\n")
+
+
+def reactor_version(root: Path) -> str:
+    """Version of this checkout's reactor, so defaults follow the post-release SNAPSHOT bump."""
+    version = ET.parse(root / "pom.xml").getroot().findtext("{http://maven.apache.org/POM/4.0.0}version")
+    if not version:
+        raise ValueError("Reactor pom.xml declares no version")
+    return version
 
 
 def read_plan_digest(plan: Path) -> str:
@@ -117,10 +126,12 @@ def main() -> int:
     parser.add_argument("--cli-jar", type=Path)
     parser.add_argument("--maven", type=Path)
     parser.add_argument("--maven-repository", type=Path)
-    parser.add_argument("--plugin-version", default="0.1.0")
+    parser.add_argument("--plugin-version", help="Defaults to this checkout's reactor version")
     args = parser.parse_args()
     os.umask(0o077)
     root = Path(__file__).resolve().parents[2]
+    version = reactor_version(root)
+    args.plugin_version = args.plugin_version or version
     profile = args.profile.resolve(strict=True)
     config = json.loads(profile.read_text())
     adapter = config.get("adapter")
@@ -139,7 +150,7 @@ def main() -> int:
     output = args.output.resolve()
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     if args.entry_point == "cli":
-        jar = (args.cli_jar or root / "census-cli/target/census-cli-0.1.0.jar").resolve(strict=True)
+        jar = (args.cli_jar or root / f"census-cli/target/census-cli-{version}.jar").resolve(strict=True)
         java = str(Path(os.environ["JAVA_HOME"]) / "bin/java") if os.environ.get("JAVA_HOME") else "java"
         prefix = [java, "-jar", str(jar), "delivery", "--profile", str(profile)]
         binary = {"cliJarSha256": sha256(jar)}

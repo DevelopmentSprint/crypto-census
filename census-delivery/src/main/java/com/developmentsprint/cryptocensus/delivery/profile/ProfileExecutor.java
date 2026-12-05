@@ -193,13 +193,20 @@ public final class ProfileExecutor {
                 secret,
                 profile.options().authenticationScheme(),
                 request.publicationReadback() ? 16 * 1024 * 1024 : 65536);
-        ambiguous |= response.statusCode() >= 500 || response.failureCode() != null;
+        ambiguous |=
+            response.statusCode() >= 500
+                || (response.failureCode() != null && !ProfileTransport.notSent(response));
         attempts++;
         exchanges++;
         if (retry == null || attempts >= retry.maxAttempts() || !RetryPolicy.eligible(response)) {
           break;
         }
-        long delay = RetryPolicy.delayMillis(response.retryAfter(), attempts, Instant.now());
+        long delay =
+            RetryPolicy.delayMillis(
+                response.retryAfter(),
+                attempts,
+                Instant.now(),
+                java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(transport.remaining()));
         if (delay < 0
             || java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(delay) >= transport.remaining()) {
           break;
@@ -221,6 +228,11 @@ public final class ProfileExecutor {
           break;
         }
       } while (true);
+      if (attempts == 1 && ProfileTransport.notSent(response)) {
+        // Nothing reached the network; an unsent mutation leaves the upload NOT_ATTEMPTED.
+        result = stopped(result, response.failureCode(), mutation && !request.mutation());
+        return persist(plan, result, retention, destinationReadback, started, exchanges, false);
+      }
       if (attempts > 1
           && ambiguous
           && !(response.statusCode() >= 200 && response.statusCode() < 300)) {

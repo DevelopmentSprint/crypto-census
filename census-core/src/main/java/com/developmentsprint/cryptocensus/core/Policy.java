@@ -39,7 +39,7 @@ public final class Policy {
    */
   public static final String ID = "cryptocensus-default";
 
-  public static final String VERSION = "6";
+  public static final String VERSION = "7";
 
   private static final int MIN_RSA_DH_DSA_BITS = 2048;
 
@@ -59,7 +59,9 @@ public final class Policy {
   /** HMAC keys from 256 bits keep at least 128-bit strength against Grover-style search. */
   private static final int MIN_QUANTUM_SAFE_MAC_KEY_BITS = 256;
 
-  private static final Set<String> RSA = Set.of("RSA", "RSASSA-PSS", "RSA-PSS");
+  /** RSA key types; {@link Names} folds RSASSA-PSS aliases (RSA-PSS, RSAPSS) into one name. */
+  private static final Set<String> RSA = Set.of("RSA", Names.RSASSA_PSS);
+
   private static final Set<String> EC = Set.of("EC", "ECDH", "ECDSA", "ECMQV");
   private static final Set<String> FFDH = Set.of("DH", "DIFFIEHELLMAN");
   private static final Set<String> CURVES =
@@ -80,7 +82,7 @@ public final class Policy {
           "SHA3512");
 
   private static final Set<String> RSA_SIGNATURE_KEYS =
-      Set.of("RSA", "RSA/PSS", "RSAANDMGF1", "RSASSA-PSS");
+      Set.of("RSA", "RSA/PSS", "RSAANDMGF1", Names.RSASSA_PSS);
   private static final Set<String> EC_SIGNATURE_KEYS =
       Set.of("ECDSA", "ECDSAINP1363FORMAT", "PLAIN-ECDSA", "CVC-ECDSA");
   private static final Set<String> DSA_SIGNATURE_KEYS = Set.of("DSA", "DSAINP1363FORMAT");
@@ -94,18 +96,43 @@ public final class Policy {
   private static final Set<String> APPROVED_PADDINGS =
       Set.of("NOPADDING", "PKCS5PADDING", "PKCS7PADDING", "ISO10126PADDING");
 
-  /** JCA standard OAEP padding names (upper-cased). */
+  /**
+   * OAEP padding names (upper-cased): the JCA standard names, plus the dash-free digest spellings
+   * Bouncy Castle also accepts ({@code OAEPWithSHA256AndMGF1Padding}), which name the same scheme.
+   */
   private static final Set<String> OAEP_PADDINGS =
       Set.of(
           "OAEPPADDING",
           "OAEPWITHSHA-1ANDMGF1PADDING",
           "OAEPWITHSHA1ANDMGF1PADDING",
           "OAEPWITHSHA-224ANDMGF1PADDING",
+          "OAEPWITHSHA224ANDMGF1PADDING",
           "OAEPWITHSHA-256ANDMGF1PADDING",
+          "OAEPWITHSHA256ANDMGF1PADDING",
           "OAEPWITHSHA-384ANDMGF1PADDING",
+          "OAEPWITHSHA384ANDMGF1PADDING",
           "OAEPWITHSHA-512ANDMGF1PADDING",
+          "OAEPWITHSHA512ANDMGF1PADDING",
           "OAEPWITHSHA-512/224ANDMGF1PADDING",
           "OAEPWITHSHA-512/256ANDMGF1PADDING");
+
+  /** HMAC and KMAC names that earn a verdict; the 112-bit key floor applies to each of them. */
+  private static final Set<String> KEYED_MACS =
+      Set.of(
+          "HMACMD5",
+          "HMACSHA1",
+          "HMACSHA224",
+          "HMACSHA256",
+          "HMACSHA384",
+          "HMACSHA512",
+          "HMACSHA512/224",
+          "HMACSHA512/256",
+          "HMACSHA3-224",
+          "HMACSHA3-256",
+          "HMACSHA3-384",
+          "HMACSHA3-512",
+          "KMAC128",
+          "KMAC256");
 
   private static final Set<String> TLS13_SUITES =
       Set.of(
@@ -522,7 +549,7 @@ public final class Policy {
     return switch (digestName) {
       case "NONE" ->
           Assessment.of(Risk.UNKNOWN, "Raw signature; hash computed outside JCA, not observed");
-      case "MD2", "MD5" ->
+      case "MD2", "MD4", "MD5" ->
           Assessment.of(Risk.BROKEN, digestName + " signatures are forgeable via hash collisions");
       case "SHA1" ->
           op == Operation.VERIFY
@@ -674,8 +701,8 @@ public final class Policy {
   }
 
   private static Assessment mac(String alg, int keySize) {
-    boolean keyed = alg.startsWith("HMAC") || alg.startsWith("KMAC");
-    if (keyed && keySize > 0 && keySize < MIN_MAC_KEY_BITS) {
+    // allow-list first: an unrecognized name stays unknown whatever its key length
+    if (KEYED_MACS.contains(alg) && keySize > 0 && keySize < MIN_MAC_KEY_BITS) {
       return Assessment.of(
           Risk.BROKEN,
           alg + " key of " + keySize + " bits is below the 112-bit minimum (SP 800-131A)");

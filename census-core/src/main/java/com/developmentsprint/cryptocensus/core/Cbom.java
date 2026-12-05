@@ -406,7 +406,7 @@ public final class Cbom {
     if (a.primitive() == Primitive.TLS) {
       crypto.put("assetType", "protocol");
       Map<String, Object> protocol = new LinkedHashMap<>();
-      protocol.put("type", "tls");
+      protocol.put("type", protocolType(a.protocolVersion()));
       protocol.put("version", tlsVersionNumber(a.protocolVersion()));
       protocol.put("cipherSuites", List.of(map("name", a.algorithm())));
       crypto.put("protocolProperties", protocol);
@@ -940,6 +940,14 @@ public final class Cbom {
       return "oaep";
     }
     return "other";
+  }
+
+  /**
+   * The CycloneDX 1.6 protocol type. Its vocabulary has no DTLS entry, so DTLS sessions are {@code
+   * other} rather than mislabelled {@code tls}; the version keeps its {@code DTLSv} prefix.
+   */
+  private static String protocolType(String version) {
+    return version != null && version.startsWith("DTLS") ? "other" : "tls";
   }
 
   private static String tlsVersionNumber(String version) {

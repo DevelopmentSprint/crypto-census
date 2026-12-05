@@ -110,7 +110,7 @@ The separate `delivery` goal does not collect evidence or change the scan policy
 | `COMBINE` | Produce a separately identified combined BOM with a transformation manifest and explicit losses. Original signed documents stay unchanged; their signatures do not sign the derivative. |
 | `generic-https` | Forward any supported prepared kind to an artifact receiver; ingestion and receiver semantic fidelity stay unverified. |
 | `dependency-track` | Guarded, explicitly lossy runtime view for exactly the tested Dependency-Track 5.2.0 contract. See [Dependency-Track setup](DEPENDENCY-TRACK.md). |
-| `artifactory` | Store the publication in a scoped repository path and verify its exact bytes by download. This does not establish Xray ingestion. See [Artifactory](ARTIFACTORY.md). |
+| `artifactory` | Store the publication in a scoped repository path and verify its exact bytes by download. This does not establish Xray ingestion. Experimental; see [Artifactory](ARTIFACTORY.md). |
 | `sonatype-sbom-manager` | Import into an explicitly mapped application/version, observe asynchronous completion, and verify the original download. Experimental; see [Sonatype SBOM Manager](SONATYPE-SBOM-MANAGER.md). |
 | `anchore-enterprise` | Submit an SBOM asset to an explicitly mapped application/version and observe the import job. Independent original retention is required. Experimental; see [Anchore Enterprise](ANCHORE.md). |
 

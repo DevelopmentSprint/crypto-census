@@ -54,10 +54,14 @@ public final class AuthenticatedProxyTransport {
   /** Sends exactly one request; the timeout includes CONNECT, authentication, TLS and body. */
   @SuppressWarnings({"PMD.PreserveStackTrace", "PMD.CloseResource"})
   // Java17 executor has no close; finally cancels, closes the client immediately and shuts down.
+  @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(
+      value = "IMPROPER_UNICODE",
+      justification =
+          "URI schemes are ASCII (RFC 3986) and case-insensitive, matching DeliveryRequest")
   public static Response send(
       DeliveryOptions options, HttpRequest message, byte[] body, int maximum, Duration deadline) {
     AuthenticatedProxy proxy = options.authenticatedProxy();
-    if (proxy == null || !"https".equals(message.uri().getScheme())) {
+    if (proxy == null || !"https".equalsIgnoreCase(message.uri().getScheme())) {
       throw new IllegalArgumentException("Authenticated proxy requires an HTTPS request");
     }
     if (!TransportLogging.safe(true)) {

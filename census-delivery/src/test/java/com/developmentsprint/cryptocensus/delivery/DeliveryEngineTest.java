@@ -249,6 +249,27 @@ class DeliveryEngineTest {
   }
 
   @Test
+  void everyTlsSecurityFailureIsReportedAsTlsFailure() {
+    for (Throwable tls :
+        new Throwable[] {
+          new javax.net.ssl.SSLHandshakeException("handshake"),
+          new javax.net.ssl.SSLPeerUnverifiedException("peer"),
+          new javax.net.ssl.SSLProtocolException("protocol"),
+          new javax.net.ssl.SSLException("generic")
+        }) {
+      assertThat(
+              DeliveryEngine.reason(
+                  new java.util.concurrent.ExecutionException(new IOException(tls))))
+          .as(tls.getClass().getSimpleName())
+          .isEqualTo("TLS_FAILURE");
+    }
+    assertThat(
+            DeliveryEngine.reason(
+                new java.util.concurrent.ExecutionException(new IOException("reset"))))
+        .isEqualTo("TRANSPORT_FAILURE");
+  }
+
+  @Test
   void defaultTrustRejectsUntrustedCertificates() throws Exception {
     DeliveryReceipt receipt = new DeliveryEngine().deliver(request(DeliveryOptions.defaults()));
     assertThat(receipt.reasonCode()).isEqualTo("TLS_FAILURE");
