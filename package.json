@@ -15,8 +15,8 @@
     "docs:build:single": "npm run docs:prepare && vitepress build docs && python3 scripts/docs/check_links.py"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "mermaid": "12.4.0",
+    "@playwright/test": "1.65.2",
+    "mermaid": "12.4.1",
     "typescript": "5.9.3",
     "vitepress": "1.6.4",
     "vue": "3.5.46",
