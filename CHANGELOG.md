@@ -4,7 +4,7 @@ All notable changes to Crypto Census. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Removing a row from the
 [conformance matrix](docs/CONFORMANCE.md) requires a "Deprecated" entry here first.
 
-## [0.1.0] — Unreleased candidate
+## [0.1.0] — 2026-12-05
 
 ### Added
 
