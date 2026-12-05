@@ -44,7 +44,7 @@
             <!-- validates our hand-written CBOMs against the official CycloneDX 1.6 schema -->
             <groupId>org.cyclonedx</groupId>
             <artifactId>cyclonedx-core-java</artifactId>
-            <version>13.2.0</version>
+            <version>13.5.0</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
