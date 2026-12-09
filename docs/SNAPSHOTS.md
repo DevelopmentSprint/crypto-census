@@ -1,6 +1,6 @@
 # Development snapshots
 
-Snapshots let external applications exercise Crypto Census before a stable release. They are public, mutable development builds at `https://central.sonatype.com/repository/maven-snapshots/`, currently retained for 90 days. Sonatype performs no stable-release validation for snapshots. Passing these checks does not establish signatures, immutable release identity, Central validation, or readiness to publish `0.1.0`. See [Sonatype's snapshot documentation](https://central.sonatype.org/publish/publish-portal-snapshots/) and the separate [stable release procedure](RELEASING.md).
+Snapshots let external applications exercise Crypto Census before a stable release. They are public, mutable development builds at `https://central.sonatype.com/repository/maven-snapshots/`, currently retained for 90 days. Sonatype performs no stable-release validation for snapshots. Passing these checks does not establish signatures, immutable release identity, Central validation, or readiness to publish a stable release. See [Sonatype's snapshot documentation](https://central.sonatype.org/publish/publish-portal-snapshots/) and the separate [stable release procedure](RELEASING.md).
 
 ## Operator setup
 
@@ -41,10 +41,10 @@ Use a contributor JDK (25 recommended) and Maven; consumers require no credentia
 </settings>
 ```
 
-Use `0.1.0-SNAPSHOT` in the [README plugin quickstart](../README.md), leaving other plugin settings intact. To run the automated fresh-consumer check from a source checkout:
+Use `0.2.0-SNAPSHOT` in the [README plugin quickstart](../README.md), leaving other plugin settings intact. To run the automated fresh-consumer check from a source checkout:
 
 ```sh
-python3 scripts/release/snapshot_consumer.py --version 0.1.0-SNAPSHOT --maven "$PWD/mvnw"
+python3 scripts/release/snapshot_consumer.py --version 0.2.0-SNAPSHOT --maven "$PWD/mvnw"
 ```
 
 The script creates external temporary applications and two empty Maven caches with explicit user/global settings. It uses the README plugin snippet with only its version changed, runs real SHA-256/RSA-2048 JUnit tests, checks collected CBOM assets, and requires a second clean run to fail for the expected `quantum-vulnerable` policy reason. It independently acquires/runs the standalone agent, checks its collected CBOM, resolves all 30 expected artifacts (including source/Javadoc and delivery test fixtures), and starts the executable CLI with `--help`. The workflow runs this in a separate job with no publishing environment or inherited publishing cache. Temporary consumer files are deleted after the check.
