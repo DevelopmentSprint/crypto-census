@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Crypto Census pre-commit hook: runs the full static analysis suite before every commit.
+# Installed automatically by the build (git config core.hooksPath .githooks).
+# Bypass only in an emergency: git commit --no-verify  (CI runs the same checks anyway).
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+# Always enforce the private tracker boundary, including documentation-only commits.
+bash scripts/check-private-tracker.sh
+
+# Only Java sources, POMs and analysis configuration can change the analysis result.
+if ! git diff --cached --name-only --diff-filter=ACMR | grep -qE '(\.java|pom\.xml|^config/|^\.mvn/)'; then
+  exit 0
+fi
+
+# Error Prone and google-java-format need JDK 21+ to run; refuse rather than silently skip checks.
+java_cmd=java
+if [ -n "${JAVA_HOME:-}" ]; then
+  hook_java_home="$JAVA_HOME"
+  case "$(uname)" in
+    CYGWIN* | MINGW*) hook_java_home=$(cygpath --unix "$hook_java_home") ;;
+  esac
+  if [ -x "$hook_java_home/jre/sh/java" ]; then
+    java_cmd="$hook_java_home/jre/sh/java"
+  else
+    java_cmd="$hook_java_home/bin/java"
+  fi
+fi
+if ! java_properties=$("$java_cmd" -XshowSettings:properties -version 2>&1); then
+  echo "pre-commit: could not run $java_cmd. Check JAVA_HOME and PATH." >&2
+  exit 1
+fi
+java_major=$(awk -F'= ' '/java.specification.version/ {print $2}' <<< "$java_properties" | cut -d. -f1)
+if [ -z "${java_major}" ] || [ "${java_major}" -lt 21 ]; then
+  echo "pre-commit: static analysis needs JDK 21+ (found: ${java_major:-unknown}). Set JAVA_HOME to a newer JDK." >&2
+  exit 1
+fi
+
+echo "pre-commit: running static analysis (Spotless, Checkstyle, Error Prone, javac -Werror, PMD, CPD, SpotBugs, Enforcer)..."
+log=$(mktemp "${TMPDIR:-/tmp}/census-precommit.XXXXXX")
+trap 'rm -f "$log"' EXIT
+
+if ! ./mvnw -B -q -P quality verify -DskipTests -DskipITs -Dinvoker.skip -Djacoco.skip > "$log" 2>&1; then
+  grep -E '^\[(ERROR|WARNING)\]' "$log" | grep -vE 'Help 1|re-run|Re-run|full stack|http|^\[ERROR\] $' | head -60 >&2
+  if grep -q 'spotless' "$log"; then
+    echo >&2
+    echo "pre-commit: formatting differs from google-java-format. Fix with:  ./mvnw spotless:apply" >&2
+  fi
+  echo >&2
+  echo "pre-commit: static analysis failed; commit aborted. Full log above (first 60 findings)." >&2
+  exit 1
+fi
+echo "pre-commit: all checks passed."

@@ -5,9 +5,9 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>io.github.cryptocensus</groupId>
+        <groupId>com.developmentsprint</groupId>
         <artifactId>census-parent</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>0.1.0</version>
     </parent>
 
     <artifactId>census-core</artifactId>
@@ -22,6 +22,12 @@
             </resource>
         </resources>
     </build>
+
+    <properties>
+        <!-- coverage floors (unit tests run in-process); raise when coverage rises, never lower -->
+        <jacoco.minimum.line>0.85</jacoco.minimum.line>
+        <jacoco.minimum.branch>0.70</jacoco.minimum.branch>
+    </properties>
 
     <dependencies>
         <dependency>

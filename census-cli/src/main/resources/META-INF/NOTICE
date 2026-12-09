@@ -1,0 +1,19 @@
+Crypto Census
+Copyright 2026 Development Sprint, LLC
+
+Licensed under the Apache License, Version 2.0.
+See the accompanying LICENSE file for the license terms.
+
+The executable CLI JAR includes these third-party components:
+
+- Apache HttpComponents Client and Core (Apache License 2.0)
+- Jackson core, databind, annotations and YAML (Apache License 2.0),
+  which bundle FastDoubleParser and Schubfach (MIT License; see
+  META-INF/FastDoubleParser-LICENSE, META-INF/FastDoubleParser-ThirdParty-LICENSE
+  and META-INF/Schubfach-LICENSE)
+- networknt json-schema-validator (Apache License 2.0)
+- ethlo ITU (Apache License 2.0)
+- SnakeYAML (Apache License 2.0)
+- SLF4J API and NOP binding (MIT License; see META-INF/licenses/SLF4J)
+
+Their NOTICE files are merged into this file.

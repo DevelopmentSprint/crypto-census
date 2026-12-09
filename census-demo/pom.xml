@@ -5,9 +5,9 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>io.github.cryptocensus</groupId>
+        <groupId>com.developmentsprint</groupId>
         <artifactId>census-parent</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>0.1.0</version>
     </parent>
 
     <artifactId>census-demo</artifactId>
@@ -18,6 +18,9 @@
     </description>
 
     <properties>
+        <!-- coverage floors (no branches); raise when coverage rises, never lower -->
+        <jacoco.minimum.line>0.90</jacoco.minimum.line>
+        <jacoco.minimum.branch>0.00</jacoco.minimum.branch>
         <maven.deploy.skip>true</maven.deploy.skip>
         <maven.install.skip>true</maven.install.skip>
         <!-- A property rather than <configuration>, so -Dcensus.failOn=quantum-vulnerable can raise it live -->
@@ -25,6 +28,10 @@
     </properties>
 
     <dependencies>
+        <dependency>
+            <groupId>com.developmentsprint</groupId>
+            <artifactId>census-annotations</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
@@ -40,7 +47,7 @@
     <build>
         <plugins>
             <plugin>
-                <groupId>io.github.cryptocensus</groupId>
+                <groupId>com.developmentsprint</groupId>
                 <artifactId>census-maven-plugin</artifactId>
                 <version>${project.version}</version>
                 <executions>
