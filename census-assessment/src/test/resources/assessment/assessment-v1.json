@@ -224,7 +224,7 @@
       }
     }
   ],
-  "censusVersion": "0.1.0",
+  "censusVersion": "0.2.0-SNAPSHOT",
   "contextHash": "295dda14b89bade6d0447bd150d392f49591b3d7987a3ed80e2947567b0532b3",
   "coreFactsVersion": "cryptocensus-default/7/facts-1",
   "emptyFieldHash": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
@@ -4604,7 +4604,7 @@
         "NO_TRUSTED_FLOW_EVIDENCE"
       ],
       "capabilities": [],
-      "cbomHash": "afaf2dc4b860701ae365731519299575de3d3558511d9fa7e082028dc111212c",
+      "cbomHash": "7b9423e93ba483759ff18ff64009cbfb292de94e54921880fcc61c7f9cfa00e5",
       "collectionGaps": [
         "EXPECTED_SIDECAR_MISSING"
       ],
@@ -4656,7 +4656,7 @@
           "status": "SUPPORTED"
         }
       ],
-      "cbomHash": "18e9b3761e563bac8a96bd6673c42c821c61e61e4b890a6eddddbb57caaba074",
+      "cbomHash": "c423138b2a49b41376908a63fad2522ce482f98b44e62a7cf94a2981aada28c0",
       "collectionGaps": [
         "CORE_HEALTH:cryptocensus:overflowedSites"
       ],
@@ -4686,7 +4686,7 @@
         "fixture"
       ],
       "evidenceAccepted": true,
-      "evidenceHash": "970fec2568501aaed234bea1038192232d7a8b491becff68aea8a8401c89953d",
+      "evidenceHash": "b296d5cb555364a7625ae2e7d53086c3d4408b66e8aabf20ab81490bd431fe6f",
       "flows": [
         {
           "definition": {

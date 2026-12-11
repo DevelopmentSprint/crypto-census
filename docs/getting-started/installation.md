@@ -1,6 +1,6 @@
 # Installation
 
-Public development artifacts are available as `0.1.0-SNAPSHOT` from Central’s snapshot repository. Follow [development snapshot installation](../SNAPSHOTS.md) for repository configuration and verification. `Latest` in the site navigation means the current development documentation; it is not a Maven version or Git tag.
+Crypto Census `0.1.0` is published to Maven Central: use `<version>0.1.0</version>` in the [quickstart](index.md), or follow [release installation](../INSTALLATION.md#after-010-is-published) for the standalone agent and signature verification. Public development artifacts are available as `0.2.0-SNAPSHOT` from Central’s snapshot repository. Follow [development snapshot installation](../SNAPSHOTS.md) for repository configuration and verification. `Latest` in the site navigation means the current development documentation; it is not a Maven version or Git tag.
 
 ## Install from source
 
@@ -31,14 +31,14 @@ The `install` lifecycle includes verification and installs the parent, agent, co
 
 | Artifact | Source-build location | Use |
 |---|---|---|
-| Shaded agent | `census-agent/target/census-agent-0.1.0.jar` | `-javaagent` in an application JVM. |
-| Shaded CLI | `census-cli/target/census-cli-0.1.0.jar` | Explicit delivery of existing evidence. |
-| Maven plugin | Installed as `com.developmentsprint:census-maven-plugin:0.1.0` | Preparation, checking, finalization, and delivery in a Maven project. |
+| Shaded agent | `census-agent/target/census-agent-0.2.0-SNAPSHOT.jar` | `-javaagent` in an application JVM. |
+| Shaded CLI | `census-cli/target/census-cli-0.2.0-SNAPSHOT.jar` | Explicit delivery of existing evidence. |
+| Maven plugin | Installed as `com.developmentsprint:census-maven-plugin:0.2.0-SNAPSHOT` | Preparation, checking, finalization, and delivery in a Maven project. |
 
 Use the main shaded JAR rather than `original-*.jar`, sources, or Javadoc JARs. To copy the agent into an existing application directory, run this from the Census checkout and replace the destination:
 
 ```sh
-cp census-agent/target/census-agent-0.1.0.jar /path/to/application/census-agent.jar
+cp census-agent/target/census-agent-0.2.0-SNAPSHOT.jar /path/to/application/census-agent.jar
 ```
 
 Then follow [Maven setup](../examples/maven-project.md) or [runtime deployment](../guides/runtime-deployment.md). The CLI needs a valid input report and a delivery configuration; it does not collect runtime evidence on its own.
@@ -55,7 +55,7 @@ In the consumer project, use its wrapper or `mvn` with the identical `-Dmaven.re
 
 ## Transition to a published release
 
-Do not assume locally installed `0.1.0` bytes match an eventual Central artifact with the same coordinates. Verify the release through an empty local repository or follow the cache replacement and signature-verification steps in the [artifact installation reference](../INSTALLATION.md#after-010-is-published).
+If you installed `0.1.0` from source before its publication, those local bytes are not the published Central artifacts. Verify the release through an empty local repository or follow the cache replacement and signature-verification steps in the [artifact installation reference](../INSTALLATION.md#after-010-is-published).
 
 The [release runbook](../RELEASING.md) defines publication and verification steps.
 
