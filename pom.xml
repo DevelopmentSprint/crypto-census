@@ -79,7 +79,7 @@
 
         <!-- conformance tests (test scope only; see docs/CONFORMANCE.md) -->
         <tomcat.version>11.0.29</tomcat.version>
-        <bouncycastle.version>1.86</bouncycastle.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
         <bouncycastle.tls.version>1.86.1</bouncycastle.tls.version>
         <opentelemetry-javaagent.version>2.34.0</opentelemetry-javaagent.version>
         <testcontainers.version>2.0.5</testcontainers.version>
