@@ -49,8 +49,9 @@ runs:
         key: maven-full-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
         restore-keys: maven-full-${{ runner.os }}-
     # The Maven wrapper downloads with wget on Linux, which treats a rate limit as fatal by default.
+    # wget waits one second longer after each try, up to waitretry: 20 tries last about three minutes.
     - name: Let the wrapper download retry
       if: runner.os == 'Linux'
       shell: bash
       run: |
-        printf '%s\n' 'retry_on_http_error = 429,500,502,503,504' 'tries = 8' 'waitretry = 30' >> ~/.wgetrc
+        printf '%s\n' 'retry_on_http_error = 429,500,502,503,504' 'tries = 20' 'waitretry = 30' >> ~/.wgetrc
