@@ -15,6 +15,7 @@ import java.security.Security;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import net.bytebuddy.ClassFileVersion;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledForJreRange;
@@ -26,9 +27,10 @@ import org.junit.jupiter.api.io.TempDir;
 class AgentIT {
 
   /**
-   * Newest class file version the bundled Byte Buddy (1.18.14) parses without experimental mode.
+   * Newest JDK whose class files the bundled Byte Buddy parses without experimental mode. Read from
+   * Byte Buddy itself, so that a dependency update cannot leave it behind.
    */
-  static final int LATEST_JDK_SUPPORTED_BY_BYTE_BUDDY = 27;
+  static final int LATEST_JDK_SUPPORTED_BY_BYTE_BUDDY = ClassFileVersion.latest().getJavaVersion();
 
   @TempDir static Path tmp;
 
