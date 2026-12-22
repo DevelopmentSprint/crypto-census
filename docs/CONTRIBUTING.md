@@ -84,6 +84,8 @@ The hook reads the full outgoing history, including intermediate changes that we
 
 CI starts for every configured event. Its **Required CI** aggregate accepts either successful Java matrix, dogfood and application-server jobs for a full build, or explicitly skipped Java jobs for a successfully classified documentation-only change. A failed classifier, cancellation or unexpected job result cannot pass. The advisory JDK job follows the same scope decision. Scheduled and manually requested dependency scans remain full; only verified documentation-only push scans skip Java dependency analysis. Documentation dependency audit still runs.
 
+CI jobs share one Maven download cache per operating system through `.github/actions/maven-cache`. Only the Temurin 25 build saves it, because it resolves the tests and every analyzer; a cache saved by a smaller job would leave the rest to be downloaded on every run. When a POM changes, jobs start from the newest earlier cache. `.mvn/maven.config` raises Maven's own retry limit for rate-limited or unavailable repositories to 8, about three minutes per file. If a matrix build fails, its test reports and the Maven log of each Invoker project are kept for 14 days in the `failure-logs-*` artifact.
+
 A manual CI run always performs the full matrix and produces fresh evidence. If documentation publication cannot find unexpired evidence for unchanged runtime code, refresh it explicitly:
 
 ```sh

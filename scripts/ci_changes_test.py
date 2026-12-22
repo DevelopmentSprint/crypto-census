@@ -263,6 +263,20 @@ class ChangesTest(unittest.TestCase):
         self.assertLess(hook.index('check-private-tracker.sh'), hook.index('ci_changes.py'))
         self.assertEqual(hook.count('< "$refs"'), 2)
 
+    def test_only_the_complete_build_saves_the_shared_maven_cache(self):
+        # Caches are immutable: a partial job saving first would starve every later full build.
+        ci = (ROOT / '.github/workflows/ci.yml').read_text()
+        dependency = (ROOT / '.github/workflows/dependency-check.yml').read_text()
+        for workflow in (ci, dependency):
+            self.assertNotIn('cache: maven', workflow)
+            self.assertEqual(workflow.count('uses: actions/setup-java@'),
+                             workflow.count('uses: ./.github/actions/maven-cache'))
+        self.assertNotIn('save:', dependency)
+        self.assertEqual(ci.count('save:'), 1)
+        build = ci.split('\n  build:')[1].split('\n  dogfood:')[0]
+        self.assertIn("save: ${{ matrix.distribution == 'temurin' && matrix.java == '25' }}", build)
+        self.assertIn('run: ./mvnw -B -ntp verify\n', build)
+
 
 if __name__ == '__main__':
     unittest.main()

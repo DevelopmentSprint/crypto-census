@@ -53,7 +53,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+          cache-jdk: true
+      - uses: ./.github/actions/maven-cache
       - name: Exercise the annotated and unannotated demo
         run: ./mvnw -B -ntp -pl census-demo -am install -Dcensus.enrichment=true -Dcensus.assessment=true -Dcensus.applicationId=demo-payments
       - name: Require documented priorities, counts and async gaps
@@ -81,7 +82,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+          cache-jdk: true
+      - uses: ./.github/actions/maven-cache
       - name: Compile and verify Java report fixtures
         run: ./mvnw -B -ntp -pl census-assessment -am verify
       - name: Install pinned browser test tooling
@@ -142,7 +144,11 @@ jobs:
         with:
           distribution: ${{ matrix.distribution }}
           java-version: ${{ matrix.java }}
-          cache: maven
+          cache-jdk: true
+      - uses: ./.github/actions/maven-cache
+        with:
+          # The complete build, once per operating system.
+          save: ${{ matrix.distribution == 'temurin' && matrix.java == '25' }}
       # JDK 21+ also runs the "quality" profile: Spotless, Checkstyle, Error Prone, javac -Werror,
       # PMD, CPD, SpotBugs/FindSecBugs and JaCoCo coverage floors. JDK 17 runs tests and Enforcer
       # (the analyzers themselves need JDK 21 to run). Tests include the conformance ITs: the
@@ -177,6 +183,21 @@ jobs:
           path: target/docs-coverage/
           if-no-files-found: error
           retention-days: 30
+      # An Invoker failure only names the project; its own Maven log is needed to diagnose it.
+      - name: Upload logs of a failed build
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-logs-jdk${{ matrix.java }}-${{ matrix.distribution }}-${{ matrix.os }}
+          overwrite: true
+          path: |
+            census-maven-plugin/target/it/*/build.log
+            census-maven-plugin/target/it/*/javacore*.txt
+            census-maven-plugin/target/invoker-reports/
+            census-*/target/surefire-reports/*.txt
+            census-*/target/failsafe-reports/*.txt
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload demo CBOM
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -200,7 +221,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
+          cache-jdk: true
+      - uses: ./.github/actions/maven-cache
       # Tests and static analysis run in the full matrix above. This first invocation only
       # bootstraps the plugin and its dependencies before a separate consumer invocation.
       - name: Install this checkout's Maven plugin and agent
@@ -317,7 +339,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+          cache-jdk: true
+      - uses: ./.github/actions/maven-cache
       - name: Conformance in Open Liberty and WildFly
         run: ./mvnw -B -ntp -P app-servers -pl census-app-servers -am verify -Dcensus.requireDocker=true
       # All baseline and annotated app-server cases must execute without skips or failures.
@@ -351,7 +374,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '28-ea'
-          cache: maven
+          cache-jdk: true
+      - uses: ./.github/actions/maven-cache
       - name: Build and test without static analysis
         run: ./mvnw -B -ntp verify -P '!quality'
 

@@ -27,7 +27,9 @@ updates:
       - dependency-name: "com.networknt:json-schema-validator"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/*
     target-branch: develop
     schedule:
       interval: weekly
