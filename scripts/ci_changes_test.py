@@ -277,6 +277,17 @@ class ChangesTest(unittest.TestCase):
         self.assertIn("save: ${{ matrix.distribution == 'temurin' && matrix.java == '25' }}", build)
         self.assertIn('run: ./mvnw -B -ntp verify\n', build)
 
+    def test_the_maven_cache_covers_invoker_downloads_but_not_built_artifacts(self):
+        action = (ROOT / '.github/actions/maven-cache/action.yml').read_text()
+        path_lists = [block.split('        key:')[0].split() for block in action.split('path: |')[1:]]
+        self.assertEqual(len(path_lists), 2)
+        # The paths are part of the cache's identity: a difference means nothing is ever restored.
+        self.assertEqual(path_lists[0], path_lists[1])
+        nested = 'census-maven-plugin/target/local-repo'
+        self.assertIn(nested + '/*', path_lists[0])
+        self.assertIn('!' + nested + '/it', path_lists[0])
+        self.assertIn('!' + nested + '/com/developmentsprint', path_lists[0])
+
 
 if __name__ == '__main__':
     unittest.main()

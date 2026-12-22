@@ -7,6 +7,11 @@ description: >-
 # gets. Only a job that runs the complete build (tests and static analysis) may save; otherwise a
 # partial repository is shared and every full job downloads the rest on every run. Saving jobs must
 # not `install` this project, so that no built snapshot of it enters the cache.
+#
+# The Invoker projects resolve into their own repository, census-maven-plugin/target/local-repo, and
+# pin plugin versions that the main build does not use. It is cached too, except for what the build
+# installs there itself (this project and the it.* fixtures): a stale copy could hide a failure.
+# Both path lists must stay identical, because they are part of the cache's identity.
 inputs:
   save:
     description: Set to 'true' only in the one job per operating system that resolves everything.
@@ -22,6 +27,11 @@ runs:
         path: |
           ~/.m2/repository
           ~/.m2/wrapper/dists
+          census-maven-plugin/target/local-repo/*
+          !census-maven-plugin/target/local-repo/it
+          !census-maven-plugin/target/local-repo/com
+          census-maven-plugin/target/local-repo/com/*
+          !census-maven-plugin/target/local-repo/com/developmentsprint
         key: maven-full-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
         restore-keys: maven-full-${{ runner.os }}-
     - name: Restore Maven downloads
@@ -31,6 +41,11 @@ runs:
         path: |
           ~/.m2/repository
           ~/.m2/wrapper/dists
+          census-maven-plugin/target/local-repo/*
+          !census-maven-plugin/target/local-repo/it
+          !census-maven-plugin/target/local-repo/com
+          census-maven-plugin/target/local-repo/com/*
+          !census-maven-plugin/target/local-repo/com/developmentsprint
         key: maven-full-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
         restore-keys: maven-full-${{ runner.os }}-
     # The Maven wrapper downloads with wget on Linux, which treats a rate limit as fatal by default.
