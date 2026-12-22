@@ -44,7 +44,7 @@ release before the row goes. See [Conformance](CONFORMANCE.md#adding-and-removin
   JVM prints a warning when an agent is loaded into a running JVM
   ([JEP 451](https://openjdk.org/jeps/451)); a future JDK will refuse it unless the JVM is started with
   `-XX:+EnableDynamicAgentLoading`. Use `-javaagent`.
-- **JDKs newer than the matrix.** The bundled Byte Buddy (1.18.14) reads class files up to Java 27. On
+- **JDKs newer than the matrix.** The bundled Byte Buddy (1.18.17) reads class files up to Java 28. On
   a newer JDK the agent instruments nothing; the CBOM says so (`cryptocensus:transformErrors`,
   `cryptocensus:missingTargets`) and `check` fails the build as incomplete. Opt in to Byte Buddy's
   best-effort parsing with the agent option `experimental=true` or `-Dnet.bytebuddy.experimental=true`.
