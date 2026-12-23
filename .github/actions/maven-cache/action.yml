@@ -1,0 +1,57 @@
+name: Maven cache
+description: >-
+  Restore the Maven repository and wrapper distribution, falling back to the newest earlier cache
+  when a POM changed, so that jobs fetch only what is new instead of all of Maven Central at once.
+
+# A GitHub cache entry is never overwritten: whichever job saves first decides what every later job
+# gets. Only a job that runs the complete build (tests and static analysis) may save; otherwise a
+# partial repository is shared and every full job downloads the rest on every run. Saving jobs must
+# not `install` this project, so that no built snapshot of it enters the cache.
+#
+# The Invoker projects resolve into their own repository, census-maven-plugin/target/local-repo, and
+# pin plugin versions that the main build does not use. It is cached too, except for what the build
+# installs there itself (this project and the it.* fixtures): a stale copy could hide a failure.
+# Both path lists must stay identical, because they are part of the cache's identity.
+inputs:
+  save:
+    description: Set to 'true' only in the one job per operating system that resolves everything.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Restore and save Maven downloads
+      if: inputs.save == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper/dists
+          census-maven-plugin/target/local-repo/*
+          !census-maven-plugin/target/local-repo/it
+          !census-maven-plugin/target/local-repo/com
+          census-maven-plugin/target/local-repo/com/*
+          !census-maven-plugin/target/local-repo/com/developmentsprint
+        key: maven-full-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+        restore-keys: maven-full-${{ runner.os }}-
+    - name: Restore Maven downloads
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper/dists
+          census-maven-plugin/target/local-repo/*
+          !census-maven-plugin/target/local-repo/it
+          !census-maven-plugin/target/local-repo/com
+          census-maven-plugin/target/local-repo/com/*
+          !census-maven-plugin/target/local-repo/com/developmentsprint
+        key: maven-full-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+        restore-keys: maven-full-${{ runner.os }}-
+    # The Maven wrapper downloads with wget on Linux, which treats a rate limit as fatal by default.
+    # wget waits one second longer after each try, up to waitretry: 20 tries last about three minutes.
+    - name: Let the wrapper download retry
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        printf '%s\n' 'retry_on_http_error = 429,500,502,503,504' 'tries = 20' 'waitretry = 30' >> ~/.wgetrc
